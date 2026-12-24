@@ -1,6 +1,6 @@
 # AI Videos — project rules
 
-Before starting, thoroughly research and watch well-performing reels. Study their style, format, hooks, and everything else. Copy them. Use them to your advantage.
+Before starting, thoroughly research and watch well-performing reels. Study their style, format, hooks, and everything else. Copy the style only (hooks, pacing, structure, format), never their script, footage, or audio. Use them to your advantage.
 
 Short suspense videos for a faceless horror-style account, "60secondstickman".
 
@@ -17,11 +17,11 @@ Built with Remotion + React. The viewer should keep asking "what happens next?" 
 - Sound effects: semi-heavy. Use them to back up key visual moments (phone buzz, footsteps, drips, door creaks, breaths, heartbeat).
 
 ## Look (use if necessary for storyline)
-- **Stick figure:** solid black body, white eyes (a round white eye each; they change shape to show emotion). No mouth. Thin limbs, a rounded head.
+- **Stick figure:** white eyes (a round white eye each; they change shape to show emotion). No mouth. Thin limbs, a rounded head.
 - **Backgrounds:** e.g., dark and near-black. Dim rooms, hallways, doorframes, a window.
 - **Accent:** one red (digital clocks, alerts). Use a cold blue glow for phone light and sound waves.
 - **Phones:** white chat screens with blue outgoing bubbles and grey incoming bubbles. Show timestamps and "Delivered" / "Seen" receipts; they drive the suspense.
-- **Colors:** minimal. Black, dark grey, white, one red, one cold blue. Nothing else.
+- **Colors:** minimal. Mainly black, dark grey, white, one red, one cold blue. Other colors are allowed.
 - **Camera:** swift moves. Quick push-ins, snap cuts, whip pans between rooms, and sudden zooms on eyes or clocks if necessary. Or, use first person POV if you feel it will benefit the performance of the video.
 - **Captions:** short lines (1–5 words), white, with one key word in yellow-orange. Appear on the beat of the voice. Bold, low on the frame.
 - **Not a slideshow:** every scene must move. Use camera motion, object motion, or transitions in every scene, if necessary.
