@@ -22,22 +22,26 @@ Built with Remotion + React. The viewer should keep asking "what happens next?" 
 - **Accent:** one red (digital clocks, alerts). Use a cold blue glow for phone light and sound waves.
 - **Phones:** white chat screens with blue outgoing bubbles and grey incoming bubbles. Show timestamps and "Delivered" / "Seen" receipts; they drive the suspense.
 - **Colors:** minimal. Mainly black, dark grey, white, one red, one cold blue. Other colors are allowed.
-- **Camera:** swift moves. Quick push-ins, snap cuts, whip pans between rooms, and sudden zooms on eyes or clocks if necessary. Or, use first person POV if you feel it will benefit the performance of the video.
+- **Camera:** swift moves. Quick push-ins, snap cuts, whip pans between rooms, and sudden zooms on eyes or clocks if necessary.
+- **First-person POV:** strongly encouraged. Use it for every video unless another view is truly necessary for the story.
 - **Captions:** short lines (1–5 words), white, with one key word in yellow-orange. Appear on the beat of the voice. Bold, low on the frame.
 - **Not a slideshow:** every scene must move. Use camera motion, object motion, or transitions in every scene, if necessary.
 
 ## Story and suspense
 - Target length: **45–75 seconds** (aim for about 60).
 - Hook in the first 3 seconds: a question or a disturbing fact the viewer can't ignore.
+- Start with the threat already there. No setup before the hook.
+- Build the scare on something familiar being wrong (Mom's voice at the door, a text from your own number, a double of you).
+- Make it a series: same character, same house, labeled Night 1, Night 2, Night 3.
 - Open a question early. Answer part of it late. Never fully answer it in the video.
-- Use a clock or a time stamp as a running tension cue.
+- Use a clock or a time stamp as a running tension cue. Use an exact, odd time (3:34 AM), not "late at night".
 - Each scene should raise a new question.
 - Flow: scenes connect with transitions (whip cut, blur, match cut). Never hard-stop between scenes.
 - Pace: fast in the middle, slower and quieter just before the reveal, then a hard cut.
 - Each video must include at least one "something is wrong" beat (a sound, a message, a glitch, a door).
 
 ## Ending (choose one per video)
-Pick the ending that fits the story:
+Default to the comment choice. Use the part 2 card only if it fits the story better:
 1. **Part 2 card:** a screen that says "follow for part 2" (white text on black, clear and short).
 2. **Comment choice:** a screen that asks viewers to comment one choice (for example "A or B?"). Name the two options on screen.
 
