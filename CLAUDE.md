@@ -17,28 +17,42 @@ Built with Remotion + React. The viewer should keep asking "what happens next?" 
 - Sound effects: semi-heavy. Use them to back up key visual moments (phone buzz, footsteps, drips, door creaks, breaths, heartbeat).
 
 ## Look (use if necessary for storyline)
+- **3D look:** pale 3D stickman, realistic light and shadows, fog, blurred backgrounds. Reference reel C is the closest match.
 - **Stick figure:** white eyes (a round white eye each; they change shape to show emotion). No mouth. Thin limbs, a rounded head.
 - **Backgrounds:** e.g., dark and near-black. Dim rooms, hallways, doorframes, a window.
 - **Accent:** one red (digital clocks, alerts). Use a cold blue glow for phone light and sound waves.
-- **Phones:** white chat screens with blue outgoing bubbles and grey incoming bubbles. Show timestamps and "Delivered" / "Seen" receipts; they drive the suspense.
+- **Phones:** dark-mode chat screens with blue outgoing bubbles and dark grey incoming bubbles. Show timestamps and "Delivered" / "Seen" receipts; they drive the suspense.
 - **Colors:** minimal. Mainly black, dark grey, white, one red, one cold blue. Other colors are allowed.
-- **Camera:** swift moves. Quick push-ins, snap cuts, whip pans between rooms, and sudden zooms on eyes or clocks if necessary.
-- **First-person POV:** strongly encouraged. Use it for every video unless another view is truly necessary for the story.
+- **Camera:** swift moves. Quick push-ins, snap cuts, whip pans between rooms, and sudden zooms on eyes or clocks if necessary. Cut or make a big camera move every 2–4 seconds.
+- **Point of view:** say "you" in the narration, and mix first-person shots with shots of the stickman. Keep the stickman on screen often. Exception: pure dialogue videos stay first person throughout.
 - **Captions:** short lines (1–5 words), white, with one key word in yellow-orange. Appear on the beat of the voice. Bold, low on the frame.
 - **Not a slideshow:** every scene must move. Use camera motion, object motion, or transitions in every scene, if necessary.
 
 ## Story and suspense
-- Target length: **45–75 seconds** (aim for about 60).
+- Target length: **45–85 seconds** (aim for about 60).
+- Script: 130–200 words, short sentences.
 - Hook in the first 3 seconds: a question or a disturbing fact the viewer can't ignore.
 - Start with the threat already there. No setup before the hook.
 - Build the scare on something familiar being wrong (Mom's voice at the door, a text from your own number, a double of you).
 - Make it a series: same character, same house, labeled Night 1, Night 2, Night 3.
 - Open a question early. Answer part of it late. Never fully answer it in the video.
-- Use a clock or a time stamp as a running tension cue. Use an exact, odd time (3:34 AM), not "late at night".
+- Three rules: show 2–3 numbered survival rules on screen, then put them under pressure.
+- Two sources that disagree (phone or door, voice or text). The ending asks who to trust.
+- Keep a clock or countdown on screen the whole time as a running tension cue. Use an exact, odd time (3:34 AM), not "late at night".
 - Each scene should raise a new question.
 - Flow: scenes connect with transitions (whip cut, blur, match cut). Never hard-stop between scenes.
 - Pace: fast in the middle, slower and quieter just before the reveal, then a hard cut.
 - Each video must include at least one "something is wrong" beat (a sound, a message, a glitch, a door).
+
+## Reference reels (style only)
+Studied from frames, cut timing, and transcripts. Views as of 2026-12-25.
+- A. [Inkwell Dilemmas](https://www.tiktok.com/@inkwell.dilemmas/video/7697478318781713670), 9.9M: text from your own number, three rules, phone or door
+- B. [Creepy Dilemmas](https://www.tiktok.com/@creepydillemas/video/7705448469309197590), 6.4M: killer's face in frame one, countdown, very fast cuts
+- C. [Comments Decide](https://www.tiktok.com/@commentsdecide.stories/video/7706750286412533006), 2.0M: 3D stickman with realistic lighting
+- D. [signalost0](https://www.tiktok.com/@signalost0/video/7709998547013258528), 1.9M: first-person 3D, all dialogue
+- E. [Appalachia Horror](https://www.tiktok.com/@appalachia.horror/video/7721850215636028685), 785K: opens on the audience's last choice
+- F. [Night Rules](https://www.tiktok.com/@night.rules.stories/video/7701751346415897863), 725K: same formula as A in a new location
+- G. [Dark Stick Stories](https://www.tiktok.com/@dark.stick.storie/video/7699183778077412615), 571K: Mom at the door while Mom texts "it's not me"
 
 ## Ending (choose one per video)
 Default to the comment choice. Use the part 2 card only if it fits the story better:
@@ -66,6 +80,6 @@ Say which one you picked in the video's notes file.
 
 ## Rules for Claude
 - Read this file at the start of every session.
-- Before building a new video, check it against every rule above: Remotion + React, no stick-figure skill, stick figures allowed, ElevenLabs via its plugin, music, sound effects, ending choice, length 45–75 s, suspense throughout.
+- Before building a new video, check it against every rule above: Remotion + React, no stick-figure skill, stick figures allowed, ElevenLabs via its plugin, music, sound effects, ending choice, length 45–85 s, suspense throughout.
 - If a rule conflicts with a request, follow the request and mention the conflict in one line.
 - Ask before changing any "Non-negotiables" rule.
