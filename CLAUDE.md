@@ -18,14 +18,14 @@ Built with Remotion + React. The viewer should keep asking "what happens next?" 
 
 ## Look (use if necessary for storyline)
 - **3D look:** pale 3D stickman, realistic light and shadows, fog, blurred backgrounds. Reference reel C is the closest match.
-- **Stick figure:** white eyes (a round white eye each; they change shape to show emotion). No mouth. Thin limbs, a rounded head.
+- **Stick figure:** round black eye sockets with small glowing white pupils (they change shape to show emotion). No mouth. Thin limbs, a rounded head.
 - **Backgrounds:** e.g., dark and near-black. Dim rooms, hallways, doorframes, a window.
 - **Accent:** one red (digital clocks, alerts). Use a cold blue glow for phone light and sound waves.
 - **Phones:** dark-mode chat screens with blue outgoing bubbles and dark grey incoming bubbles. Show timestamps and "Delivered" / "Seen" receipts; they drive the suspense.
 - **Colors:** minimal. Mainly black, dark grey, white, one red, one cold blue. Other colors are allowed.
 - **Camera:** swift moves. Quick push-ins, snap cuts, whip pans between rooms, and sudden zooms on eyes or clocks if necessary. Cut or make a big camera move every 2–4 seconds.
 - **Point of view:** say "you" in the narration, and mix first-person shots with shots of the stickman. Keep the stickman on screen often. Exception: pure dialogue videos stay first person throughout.
-- **Captions:** short lines (1–5 words), white, with one key word in yellow-orange. Appear on the beat of the voice. Bold, low on the frame.
+- **Captions:** short lines (1–5 words), white, with one key word in yellow-orange. Appear on the beat of the voice. Bold, about two-thirds of the way down the frame, clear of TikTok's own text and buttons.
 - **Not a slideshow:** every scene must move. Use camera motion, object motion, or transitions in every scene, if necessary.
 
 ## Story and suspense
