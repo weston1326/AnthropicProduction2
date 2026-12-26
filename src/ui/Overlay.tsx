@@ -1,13 +1,13 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
-import {at, black, captions, FPS, night, storyClock} from '../timeline';
+import {at, black, captions, FPS, night, storyClock, type Cap, type Clock} from '../timeline';
 import {clamp, eout, hit, n1, ss} from '../three/util';
 
-const YELLOW = '#ffb21e';
-const RED = '#ff3b2f';
-const BLUE = '#8fc0ff';
+export const YELLOW = '#ffb21e';
+export const RED = '#ff3b2f';
+export const BLUE = '#8fc0ff';
 
-const heavy = (size: number, stretch = 82): React.CSSProperties => ({
+export const heavy = (size: number, stretch = 82): React.CSSProperties => ({
   fontFamily: 'Archivo',
   fontWeight: 900,
   fontStretch: `${stretch}%`,
@@ -18,19 +18,19 @@ const heavy = (size: number, stretch = 82): React.CSSProperties => ({
   whiteSpace: 'pre',
 });
 /** White letters that stay readable on anything. */
-const outline = (w: number): React.CSSProperties => ({
+export const outline = (w: number): React.CSSProperties => ({
   WebkitTextStroke: `${w}px #000`,
   paintOrder: 'stroke fill',
   filter: 'drop-shadow(0 6px 14px rgba(0,0,0,.65))',
 });
-const row = (top: number, extra: React.CSSProperties = {}): React.CSSProperties => ({position: 'absolute', top, left: 0, right: 0, textAlign: 'center', ...extra});
+export const row = (top: number, extra: React.CSSProperties = {}): React.CSSProperties => ({position: 'absolute', top, left: 0, right: 0, textAlign: 'center', ...extra});
 
 /** Splits "I've *never* heard" into plain and key words. */
 const parts = (s: string) => s.split('*').map((text, i) => ({text, key: i % 2 === 1}));
 
-const Captions: React.FC<{t: number}> = ({t}) => {
-  const c = captions.find((x) => t >= x.t0 && t < x.t1);
-  if (!c || (t > at('hide') && t < at('only') - 0.05)) return null;
+export const Captions: React.FC<{t: number; list: Cap[]}> = ({t, list}) => {
+  const c = list.find((x) => t >= x.t0 && t < x.t1);
+  if (!c) return null;
   const k = eout(c.t0, c.t0 + 0.12, t);
   const long = c.text.length > 17;
   return (
@@ -47,19 +47,19 @@ const Captions: React.FC<{t: number}> = ({t}) => {
 };
 
 /** The clock that never leaves the screen. */
+export const ClockBar: React.FC<{c: Clock; scale: number}> = ({c, scale}) => (
+  <div style={row(140, {transform: `scale(${scale})`})}>
+    <span style={{...heavy(76, 78), fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: c.red ? RED : '#fff', letterSpacing: '0.02em', wordSpacing: 0, padding: '14px 26px 12px', borderRadius: 22, backgroundColor: 'rgba(6,7,10,.62)', display: 'inline-block', textShadow: c.red ? '0 0 26px rgba(255,59,47,.75)' : undefined}}>
+      {c.hh}:{c.mm}:{c.ss} <span style={{fontSize: 46}}>{c.ap}</span>
+    </span>
+  </div>
+);
 const Hud: React.FC<{t: number}> = ({t}) => {
   const c = storyClock(t);
   const jump = Math.max(hit(10.2, t, 0.12), hit(16.86, t, 0.16));
-  const color = c.red ? RED : '#fff';
   if ((t > 16.72 && t < 16.86) || (t > black && t < 63.1)) return null;
   const hurry = c.red ? 0.03 * hit(Math.floor(t * 1.2) / 1.2, t, 0.12) * ss(36, 50, t) : 0;
-  return (
-    <div style={row(140, {transform: `scale(${1 + 0.4 * jump + hurry})`})}>
-      <span style={{...heavy(76, 78), fontWeight: 800, fontVariantNumeric: 'tabular-nums', color, letterSpacing: '0.02em', wordSpacing: 0, padding: '14px 26px 12px', borderRadius: 22, backgroundColor: 'rgba(6,7,10,.62)', display: 'inline-block', textShadow: c.red ? '0 0 26px rgba(255,59,47,.75)' : undefined}}>
-        {c.hh}:{c.mm}:{c.ss} <span style={{fontSize: 46}}>{c.ap}</span>
-      </span>
-    </div>
-  );
+  return <ClockBar c={c} scale={1 + 0.4 * jump + hurry} />;
 };
 
 const Hook: React.FC<{t: number}> = ({t}) => {
@@ -188,7 +188,7 @@ export const Overlay: React.FC = () => {
       <NightLabel t={t} />
       <Hook t={t} />
       <Slam t={t} />
-      <Captions t={t} />
+      {t > at('hide') && t < at('only') - 0.05 ? null : <Captions t={t} list={captions} />}
       <Hud t={t} />
       <EndCard t={t} />
     </AbsoluteFill>

@@ -7,6 +7,7 @@ const FONTS: [string, string, FontFaceDescriptors][] = [
   ['Archivo', 'archivo-latin-wdth-normal', {weight: '100 900', stretch: '62% 125%'}],
   ['Anton', 'anton-latin-400-normal', {}],
   ['Gochi Hand', 'gochi-hand-latin-400-normal', {}],
+  ['Reenie Beanie', 'reenie-beanie-latin-400-normal', {}],
   ...['400', '500', '600', '700'].map((w): [string, string, FontFaceDescriptors] => ['Inter', `inter-latin-${w}-normal`, {weight: w}]),
 ];
 let fonts: Promise<unknown> | null = null;

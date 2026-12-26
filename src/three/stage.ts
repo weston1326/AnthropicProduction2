@@ -41,6 +41,8 @@ interface SpotSpec {
   near?: number;
   radius?: number;
   shadow?: boolean;
+  /** How far shadows start off a surface, in metres. A light from far away needs more, or round things get stripes. */
+  bias?: number;
 }
 
 const softboxes = (r: THREE.WebGLRenderer) => {
@@ -74,6 +76,8 @@ export class Stage {
   readonly dad = new Figure(DAD);
   readonly real = new Figure(DAD);
   readonly unk = new Figure(UNKNOWN);
+  /** Props that belong to one video only. Everything in here is hidden until a shot shows it. */
+  readonly extra = new THREE.Group();
   private spots: THREE.SpotLight[] = [];
   private points: THREE.PointLight[] = [];
   private hemi = new THREE.HemisphereLight('#fff', '#000', 0);
@@ -91,7 +95,7 @@ export class Stage {
     this.room = new Room(env);
     this.xmas = new Xmas(env);
     this.phone = new Phone(env, this.kid.skin);
-    this.scene.add(this.room.group, this.xmas.group, this.phone.group, this.kid.group, this.dad.group, this.real.group, this.unk.group, this.hemi);
+    this.scene.add(this.room.group, this.xmas.group, this.phone.group, this.kid.group, this.dad.group, this.real.group, this.unk.group, this.extra, this.hemi);
     for (let i = 0; i < 3; i++) {
       const l = new THREE.SpotLight('#fff', 0, 0, 0.6, 0.6, 2);
       l.castShadow = true;
@@ -150,6 +154,7 @@ export class Stage {
     l.penumbra = s.soft ?? 0.7;
     l.castShadow = s.shadow ?? true;
     l.shadow.radius = s.radius ?? 5;
+    l.shadow.normalBias = s.bias ?? 0.012;
     l.shadow.camera.near = s.near ?? 0.05;
     l.shadow.camera.far = 14;
     l.shadow.camera.updateProjectionMatrix();
@@ -193,12 +198,16 @@ export class Stage {
     for (const f of [this.kid, this.dad, this.real, this.unk]) {
       f.group.visible = false;
       f.glasses.visible = false;
+      f.crack.visible = false;
+      f.glint.color.setScalar(0);
       f.hat.visible = false;
       f.head.visible = true;
       f.shade(1);
     }
+    for (const o of this.extra.children) o.visible = false;
     this.rim('#000', 0);
     this.ambient('#000', '#000', 0);
+    room.raise(0);
     room.group.visible = true;
     xmas.group.visible = false;
     room.south.visible = true;

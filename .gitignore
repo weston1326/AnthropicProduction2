@@ -2,3 +2,4 @@ node_modules/
 cache/
 .remotion/
 *.log
+__pycache__/

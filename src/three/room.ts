@@ -12,7 +12,7 @@ export const BED = {x: -0.65, w: 1.1, z0: 0.15, z1: 2.15, top: 0.52};
 export const SWITCH = v(0.3, 1.16, -2.24);
 export const LAMP = v(0.1, 2.02, -0.3);
 
-const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({roughness: 0.8, ...o});
+export const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({roughness: 0.8, ...o});
 
 export const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, at: [number, number, number] = [0, 0, 0], shadow = true) => {
   const m = new THREE.Mesh(geo, mat);
@@ -97,7 +97,7 @@ const duvet = (top: number, body: number, seed: number) => {
   return g;
 };
 
-const pillowGeo = () => {
+export const pillowGeo = () => {
   const g = new THREE.SphereGeometry(1, 48, 32);
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
@@ -115,7 +115,7 @@ const pillowGeo = () => {
   return g;
 };
 
-const swingDoor = (mat: THREE.Material, brass: THREE.Material, w: number, h: number) => {
+export const swingDoor = (mat: THREE.Material, brass: THREE.Material, w: number, h: number) => {
   // Origin at the hinge; the slab runs toward -x.
   const g = new THREE.Group();
   mesh(rbox(w, h, 0.042, 0.004), mat, g, [-w / 2, h / 2, 0]);
@@ -143,6 +143,8 @@ export class Room {
   readonly lights: ReturnType<typeof fairyLights>;
   readonly south = new THREE.Group();
   readonly headboard: THREE.Mesh;
+  readonly bed = new THREE.Group();
+  private legs: THREE.Mesh[] = [];
   readonly duvets: Record<'made' | 'lie' | 'up', THREE.Mesh>;
   readonly duvetGlow = {pos: {value: v()}, color: {value: new THREE.Color(0, 0, 0)}, r: {value: 0.2}};
   readonly pillow: THREE.Mesh;
@@ -260,10 +262,10 @@ export class Room {
     rod.rotation.x = Math.PI / 2;
 
     // bed
-    const bed = new THREE.Group();
+    const {bed} = this;
     g.add(bed);
     mesh(rbox(BED.w + 0.08, 0.16, BED.z1 - BED.z0 + 0.06, 0.02), wood, bed, [BED.x, 0.26, (BED.z0 + BED.z1) / 2]);
-    for (const [lx, lz] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) mesh(rbox(0.07, 0.3, 0.07, 0.01), wood, bed, [BED.x + lx * (BED.w / 2), 0.13, lz ? BED.z1 - 0.03 : BED.z0 + 0.03]);
+    for (const [lx, lz] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) this.legs.push(mesh(rbox(0.07, 0.3, 0.07, 0.01), wood, bed, [BED.x + lx * (BED.w / 2), 0.13, lz ? BED.z1 - 0.03 : BED.z0 + 0.03]));
     this.headboard = mesh(rbox(BED.w + 0.12, 0.62, 0.05, 0.03), wood, bed, [BED.x, 0.78, BED.z1 + 0.05]);
     mesh(rbox(BED.w, 0.2, BED.z1 - BED.z0, 0.06), linen, bed, [BED.x, BED.top - 0.1, (BED.z0 + BED.z1) / 2]);
     this.pillow = mesh(pillowGeo(), linen, bed, [BED.x, BED.top + 0.085, 1.9]);
@@ -481,6 +483,15 @@ export class Room {
   }
 
   readonly standPhoto: THREE.Group;
+
+  /** Stands the bed on legs that are `h` metres longer. */
+  raise(h: number) {
+    this.bed.position.y = h;
+    for (const l of this.legs) {
+      l.scale.y = (0.3 + h) / 0.3;
+      l.position.y = 0.13 - h / 2;
+    }
+  }
 
   setClock(hhmm: string, colon: boolean) {
     const c = this.clockCanvas.canvas;

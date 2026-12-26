@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import {at, storyClock, until} from '../timeline';
+import {at, storyClock, until, type Clock} from '../timeline';
 import {Tube, bend} from './figure';
 import {clamp, eout, n1, ss, v} from './util';
 
-const W = 900;
-const H = 1920;
-const F = (px: number, w = 500) => `${w} ${px}px Inter`;
-const RED = '#ff4a3d';
-const BLUE = '#4aa3ff';
+export const W = 900;
+export const H = 1920;
+export const F = (px: number, w = 500) => `${w} ${px}px Inter`;
+export const RED = '#ff4a3d';
+export const BLUE = '#4aa3ff';
 
-interface Entry {
+export interface Entry {
   who: string;
   dist: string;
   time: string;
@@ -27,7 +27,7 @@ export class Phone {
   readonly group = new THREE.Group();
   readonly hands = new THREE.Group();
   readonly screen: THREE.MeshBasicMaterial;
-  private g: CanvasRenderingContext2D;
+  readonly g: CanvasRenderingContext2D;
   private map: THREE.CanvasTexture;
 
   constructor(env: THREE.Texture | null, skin: THREE.Material) {
@@ -85,15 +85,17 @@ export class Phone {
   }
 
   draw(kind: Screen, t: number) {
+    this.page(storyClock(t), kind === 'xmas', kind === 'off' ? null : () => (kind === 'chat' ? this.chat(t) : this.live(kind, t)));
+  }
+
+  /** The status bar, then whatever `body` draws. No body is a black screen. */
+  page(now: Clock, charged: boolean, body: (() => void) | null) {
     const {g} = this;
     g.textBaseline = 'alphabetic';
     g.fillStyle = '#07090d';
     g.fillRect(0, 0, W, H);
-    if (kind === 'off') {
-      this.map.needsUpdate = true;
-      return;
-    }
-    const now = storyClock(t);
+    this.map.needsUpdate = true;
+    if (!body) return;
     g.fillStyle = '#e9eef6';
     g.textAlign = 'left';
     g.font = F(44, 600);
@@ -105,11 +107,9 @@ export class Phone {
     g.strokeStyle = '#e9eef6';
     g.lineWidth = 4;
     g.strokeRect(W - 146, 48, 72, 34);
-    g.fillStyle = kind === 'xmas' ? '#e9eef6' : RED;
-    g.fillRect(W - 140, 54, kind === 'xmas' ? 58 : 14, 22);
-    if (kind === 'chat') this.chat(t);
-    else this.live(kind, t);
-    this.map.needsUpdate = true;
+    g.fillStyle = charged ? '#e9eef6' : RED;
+    g.fillRect(W - 140, 54, charged ? 58 : 14, 22);
+    body();
   }
 
   private wrap(text: string, font: string, max: number) {
@@ -252,7 +252,27 @@ export class Phone {
           : lines;
     const loud = Math.max(...['merry', 'asleep', 'know', 'awake'].map(talk), talk('no'), talk('thinks'), kind === 'steps' ? 0.35 : 0);
 
-    // header and live waveform
+    this.header(loud, t);
+
+    let y = 480;
+    if (kind === 'xmas') {
+      y = this.chip('fire crackling', '6 ft', y, 1);
+      y = this.chip('paper tearing', '1 ft', y, ss(13.1, 13.3, t));
+    }
+    if (kind === 'steps') {
+      const d = t < at('stopped') ? Math.max(4, Math.round(31 - 27 * clamp((t - 37.9) / 4.1))) : 4;
+      const stop = t >= at('stopped') - 0.25;
+      this.big(stop ? 'FOOTSTEPS STOPPED' : 'FOOTSTEPS', d, 520, stop, stop ? 'behind your door' : 'and getting closer');
+      return;
+    }
+    // the newest line stays clear of the thumbs: older ones scroll up and away
+    if (kind === 'live') y -= 270 * eout(at('no') - 0.2, at('no') + 0.15, t);
+    this.list(list, y, t);
+  }
+
+  /** "Live Listen" and its waveform; `loud` 0..1. */
+  header(loud: number, t: number, color = '74,163,255', note = 'Listening to the room') {
+    const {g} = this;
     this.mic(98, 196, 46, BLUE);
     g.fillStyle = '#eef4fc';
     g.font = F(54, 700);
@@ -264,31 +284,22 @@ export class Phone {
     g.fill();
     g.fillStyle = '#8ea0b8';
     g.font = F(36, 500);
-    g.fillText('Listening to the room', 204, 242);
+    g.fillText(note, 204, 242);
     const wy = 352;
     for (let i = 0; i < 56; i++) {
       const x = 48 + i * 14.6;
       const env = Math.sin(((i + 0.5) / 56) * Math.PI);
       const a = 5 + (12 + 118 * loud) * env * Math.abs(n1(t * 13 + i * 0.63, 3) * 0.7 + n1(t * 27 + i * 1.9, 5) * 0.5);
-      g.fillStyle = `rgba(74,163,255,${0.45 + 0.55 * env})`;
+      g.fillStyle = `rgba(${color},${0.45 + 0.55 * env})`;
       g.beginPath();
       g.roundRect(x, wy - a, 8, a * 2, 4);
       g.fill();
     }
+  }
 
-    let y = 480;
-    if (kind === 'xmas') {
-      y = this.chip('fire crackling', '6 ft', y, 1);
-      y = this.chip('paper tearing', '1 ft', y, ss(13.1, 13.3, t));
-    }
-    if (kind === 'steps') {
-      const d = t < at('stopped') ? Math.max(4, Math.round(31 - 27 * clamp((t - 37.9) / 4.1))) : 4;
-      const stop = t >= at('stopped') - 0.25;
-      this.big(stop ? 'FOOTSTEPS STOPPED' : 'FOOTSTEPS', d, 520, stop);
-      return;
-    }
-    // the newest line stays clear of the thumbs: older ones scroll up and away
-    if (kind === 'live') y -= 270 * eout(at('no') - 0.2, at('no') + 0.15, t);
+  /** Transcript lines, each appearing at its own time. */
+  list(list: Entry[], y: number, t: number) {
+    const {g} = this;
     g.save();
     g.beginPath();
     g.rect(0, 462, W, H);
@@ -300,7 +311,7 @@ export class Phone {
     g.restore();
   }
 
-  private chip(text: string, dist: string, y: number, k: number) {
+  chip(text: string, dist: string, y: number, k: number) {
     const {g} = this;
     g.globalAlpha = k;
     g.font = `italic ${F(44, 500)}`;
@@ -358,7 +369,7 @@ export class Phone {
     return y + bh + 144;
   }
 
-  private big(label: string, ft: number, y: number, stop: boolean) {
+  big(label: string, ft: number, y: number, stop: boolean, sub: string) {
     const {g} = this;
     g.fillStyle = stop ? '#2b1416' : '#121a25';
     g.beginPath();
@@ -376,7 +387,7 @@ export class Phone {
     g.fillText(`${ft} ft`, W / 2, y + 408);
     g.fillStyle = '#7f92ab';
     g.font = F(46, 500);
-    g.fillText(stop ? 'behind your door' : 'and getting closer', W / 2, y + 498);
+    g.fillText(sub, W / 2, y + 498);
     g.textAlign = 'left';
   }
 }

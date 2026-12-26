@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import {at, black, buzz, flicks, night, steps, until} from '../timeline';
 import type {Eyes, Hand, Pose} from './figure';
+import type {Screen} from './phone';
 import {BED, DOOR, HALL_END, LAMP, SWITCH} from './room';
 import type {Cam, Shot, Stage} from './stage';
 import {clamp, ein, eout, hit, lerp, mix, n1, ss, v, V3} from './util';
 import {X0} from './xmas';
 
-const lit = (t: number, windows: number[][]) => windows.some(([a, b]) => t >= a && t < b);
-const blink = (t: number, ...times: number[]) => 1 - Math.max(0, ...times.map((b) => Math.max(0, 1 - Math.abs(t - b) / 0.085)));
-const face = (from: V3, to: V3) => Math.atan2(to.x - from.x, to.z - from.z);
+export const lit = (t: number, windows: number[][]) => windows.some(([a, b]) => t >= a && t < b);
+export const blink = (t: number, ...times: number[]) => 1 - Math.max(0, ...times.map((b) => Math.max(0, 1 - Math.abs(t - b) / 0.085)));
+export const face = (from: V3, to: V3) => Math.atan2(to.x - from.x, to.z - from.z);
 /** Camera jolts, one per footstep, harder as they come closer. */
 const thump = (t: number) => steps.reduce((a, s, i) => a + hit(s, t, 0.09) * Math.sin((t - s) * 95) * (0.35 + i * 0.16), 0);
-const FEAR: Partial<Eyes> = {size: 0.15, open: 1.16};
-const COLD: Partial<Eyes> = {size: 0.13, tall: 1.9};
+export const FEAR: Partial<Eyes> = {size: 0.15, open: 1.16};
+export const COLD: Partial<Eyes> = {size: 0.13, tall: 1.9};
 
 // ---------------------------------------------------------------- lighting
 
@@ -42,7 +43,7 @@ const morning = (s: Stage, drained = 0) => {
 };
 
 /** 3 AM: moon through the window, a warm line under the door. */
-const dark = (s: Stage, o: {moon?: number; leak?: number; amb?: number} = {}) => {
+export const dark = (s: Stage, o: {moon?: number; leak?: number; amb?: number} = {}) => {
   const {room} = s;
   s.ambient('#6f8fc4', '#141a26', o.amb ?? 0.34);
   s.spot({from: v(-4.6, 2.9, -1.0), to: v(-0.2, 0.35, 0.5), color: '#9dbcff', power: 60 * (o.moon ?? 1), angle: 0.34, soft: 0.5, beam: 0.35 * (o.moon ?? 1), radius: 5});
@@ -90,8 +91,8 @@ const reading = (s: Stage, t: number, eyes: Partial<Eyes>, glow = 1, head: [numb
   s.spot({from: p.clone().addScaledVector(n, 0.03), to: eye, color: '#a9cbff', power: 0.2 * glow, angle: 1.15, soft: 0.9, near: 0.02, radius: 6, size: 1024});
 };
 
-/** Looking down at the phone in your own hands. */
-const inHand = (s: Stage, t: number, screen: 'xmas' | 'chat' | 'live' | 'steps' | 'awake', eye: V3, to: V3, dist: number, drop = 0, tint = '#a9cbff') => {
+/** Looking down at the phone in your own hands. No screen name: the caller draws it. */
+export const inHand = (s: Stage, t: number, screen: Screen | null, eye: V3, to: V3, dist: number, drop = 0, tint = '#a9cbff') => {
   const f = to.clone().sub(eye).normalize();
   const right = v().crossVectors(f, v(0, 1, 0)).normalize();
   const up = v().crossVectors(right, f);
@@ -103,7 +104,7 @@ const inHand = (s: Stage, t: number, screen: 'xmas' | 'chat' | 'live' | 'steps' 
   g.lookAt(eye.clone().addScaledVector(up, 0.012));
   g.rotateZ(n1(t * 0.5, 33) * 0.012);
   s.phone.hands.visible = true;
-  s.phone.draw(screen, t);
+  if (screen) s.phone.draw(screen, t);
   s.phone.screen.color.setScalar(1.25);
   s.point({at: p.clone().addScaledVector(f, -0.09), color: tint, power: 0.012});
 };
@@ -128,7 +129,7 @@ const sit = (extra: Partial<Pose> = {}): Pose => ({
 });
 
 /** Standing over someone: arms hanging, head tipped. */
-const loom = (from: V3, to: V3, lean: number, head: [number, number, number], eyes: Partial<Eyes>, extra: Partial<Pose> = {}): Pose => ({at: [from.x, 0, from.z], yaw: face(from, to), lean, curve: 0.7, head, eyes, ...extra});
+export const loom = (from: V3, to: V3, lean: number, head: [number, number, number], eyes: Partial<Eyes>, extra: Partial<Pose> = {}): Pose => ({at: [from.x, 0, from.z], yaw: face(from, to), lean, curve: 0.7, head, eyes, ...extra});
 
 /** One walking cycle whose feet land on the step times. */
 const stride = (t: number, z0: number, z1: number, lead: number, x: number, half: number) => {

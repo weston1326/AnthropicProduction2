@@ -247,6 +247,9 @@ export class Figure {
   readonly rim: THREE.IUniform<THREE.Color> = {value: new THREE.Color(0, 0, 0)};
   readonly skin: THREE.MeshStandardMaterial;
   readonly glasses = new THREE.Group();
+  /** A crack across one lens, and a screen's reflection on both (black = none). */
+  readonly crack = new THREE.Group();
+  readonly glint = new THREE.MeshBasicMaterial({color: '#000', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false});
   readonly hat = new THREE.Group();
   private skull: THREE.Mesh;
   private face: THREE.MeshStandardMaterial;
@@ -307,6 +310,18 @@ export class Figure {
       lens.position.copy(ring.position);
       lens.rotation.copy(ring.rotation);
       this.glasses.add(lens);
+      const shine = new THREE.Mesh(new THREE.PlaneGeometry(hx * 0.17, hx * 0.34), this.glint);
+      shine.position.set(hx * 0.12, hx * 0.1, 0.003);
+      shine.rotation.z = -0.14;
+      lens.add(shine);
+      if (s < 0) lens.add(this.crack);
+    }
+    const chip = new THREE.MeshStandardMaterial({color: '#e8f0fa', roughness: 0.2, emissive: '#5d7ea8', emissiveIntensity: 0.5});
+    for (const [x0, y0, x1, y1] of [[0.02, 0.05, 0.36, 0.2], [0.02, 0.05, -0.1, 0.38], [0.02, 0.05, -0.38, 0.06], [0.02, 0.05, -0.14, -0.36], [0.02, 0.05, 0.24, -0.3], [0.2, 0.13, 0.13, 0.36], [-0.06, -0.15, 0.13, -0.13]]) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0) * hx, 0.0013, 0.0005), chip);
+      c.position.set(((x0 + x1) / 2) * hx, ((y0 + y1) / 2) * hx, 0.002);
+      c.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+      this.crack.add(c);
     }
     const bridge = add(new THREE.TorusGeometry(hx * 0.1, 0.006, 8, 14, Math.PI), wire, this.glasses);
     bridge.position.set(0, hy * 0.08, hz * 1.12);
