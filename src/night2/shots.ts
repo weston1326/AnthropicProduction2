@@ -246,7 +246,7 @@ export const SHOTS: Shot[] = [
       phoneDown(s, t, 'loud');
       glow(s, v(-0.02, 0.05, 0.95), HEAD, 1.2);
       p.dust(t, v(-0.1, 0, 0.95));
-      p.wave(0, v(-0.14, 0.021, 0.95), 0.25 + t * 0.9, '#4aa3ff', 0.8, {n: 6, gap: 0.42, fade: 0.5});
+      p.wave(v(-0.14, 0.021, 0.95), 0.25 + t * 0.9, '#4aa3ff', 0.8, {n: 6, gap: 0.42, fade: 0.5});
       return {exposure: 1.3, vignette: 0.4};
     },
   },
@@ -506,7 +506,7 @@ export const SHOTS: Shot[] = [
     set: (t, s) => {
       const p = night(s, t, {moon: 0.6});
       p.pillow(0, v(0.2, 0.075, 1.0), [0.04, 1.2, -0.05]);
-      p.wave(0, v(-0.14, 0.021, 0.95), (t - 28.0) * 1.1, '#ff5a48', 0.8, {n: 3, gap: 0.45, fade: 0.8});
+      p.wave(v(-0.14, 0.021, 0.95), (t - 28.0) * 1.1, '#ff5a48', 0.8, {n: 3, gap: 0.45, fade: 0.8});
       const k = ss(29.12, 29.62, t);
       const w = walk(t, [27.9, 28.42], v(0.62, 0, 0.72), v(0.6, 0, 0.36));
       const tw = Math.sin(clamp((t - 29.12) / 0.5) * Math.PI) * 0.035;
@@ -675,8 +675,7 @@ export const SHOTS: Shot[] = [
       const p = night(s, t, {moon: 0.6, amb: 0.22, door: 0});
       s.kid.pose(hiding(v(0.8, 0.22, 0.85), {size: lerp(0.13, 0.24, k), open: 1.3}, clamped(1 - k), 0.04));
       glow(s, v(-0.02, 0.06, 0.95), HEAD, 1.2);
-      p.wave(0, v(-0.14, 0.021, 0.95), (t - GASP) * 2.6, '#4aa3ff', 2.4, {n: 4, gap: 0.13, fade: 0.4});
-      p.wave(1, v(-0.14, 0.1, 0.95), (t - GASP) * 2.2, '#4aa3ff', 1, {n: 3, gap: 0.16, fade: 0.6});
+      p.wave(v(-0.14, 0.021, 0.95), (t - GASP) * 2.4, '#4aa3ff', 2.2, {n: 2, gap: 0.42, fade: 0.9}); // rings closer together than this strobe at 30 fps
       p.dust(t, v(0, 0, 0.92));
       return {exposure: 1.25, vignette: 0.45};
     },
@@ -695,7 +694,7 @@ export const SHOTS: Shot[] = [
       s.spot({from: v(0.95, 1.9, -10.5), to: v(0.85, 0.7, -4.6), color: '#ffb873', power: 80, angle: 0.36, soft: 0.6, beam: 0.22, radius: 5});
       s.point({at: v(1.3, 0.6, -3.4), color: '#9dbcff', power: 0.16});
       s.rim('#ffb873', 0.14);
-      p.wave(0, v(0.9, 0.022, -2.3), (t - 54.45) * 5.2, '#4aa3ff', 2.4, {n: 4, gap: 0.3, fade: 0.12});
+      p.wave(v(0.9, 0.022, -2.3), (t - 54.45) * 5.2, '#4aa3ff', 2.4, {n: 2, gap: 0.8, fade: 0.12});
       const w = walk(t, [54.15, 54.62], v(0.95, 0, -5.4), v(0.95, 0, -5.8));
       const h = ss(55.25, 55.62, t);
       const b = ss(55.55, 56.2, t);

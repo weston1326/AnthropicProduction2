@@ -118,7 +118,6 @@ const street = () =>
     }
   });
 
-const WAVES = 2;
 
 export class Props {
   /** Slats, mattress ticking and the note, seen from the floor. */
@@ -135,7 +134,7 @@ export class Props {
   private prints: THREE.InstancedMesh;
   private flakes: THREE.InstancedMesh;
   private specks: THREE.InstancedMesh;
-  private waves: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>[] = [];
+  private ripple: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
   constructor(s: Stage) {
     const {env} = s.room;
@@ -241,26 +240,23 @@ export class Props {
     this.specks = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 5), std({color: '#d8d2c6', roughness: 1, emissive: '#5a6a80', emissiveIntensity: 0.25}), 150);
     for (const im of [this.flakes, this.prints, this.specks]) im.frustumCulled = false;
     s.extra.add(this.specks);
-    for (let k = 0; k < WAVES; k++) {
-      const w = new THREE.Mesh(
-        new THREE.PlaneGeometry(12, 12),
-        new THREE.ShaderMaterial({
-          uniforms: {uC: {value: new THREE.Color()}, uR: {value: 0}, uL: {value: 0.3}, uN: {value: 1}, uK: {value: 1}},
-          vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-          fragmentShader: `varying vec2 vP; uniform vec3 uC; uniform float uR, uL, uN, uK;
-            void main(){ float d = length(vP); float a = 0.0;
-              for (int i=0;i<14;i++){ float r = uR - float(i)*uL; if (float(i) >= uN || r < 0.02) break; float w = 0.007 + 0.014*r; float e = (d-r)/w;
-                a += (e > 0.0 ? exp(-e*e) : exp(-e*e*0.08)*0.8)*exp(-r*uK); }
-              gl_FragColor = vec4(uC*a, 1.0); }`,
-          blending: THREE.AdditiveBlending,
-          transparent: true,
-          depthWrite: false,
-        }),
-      );
-      w.rotation.x = -Math.PI / 2;
-      s.extra.add(w);
-      this.waves.push(w);
-    }
+    this.ripple = new THREE.Mesh(
+      new THREE.PlaneGeometry(12, 12),
+      new THREE.ShaderMaterial({
+        uniforms: {uC: {value: new THREE.Color()}, uR: {value: 0}, uL: {value: 0.3}, uN: {value: 1}, uK: {value: 1}},
+        vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: `varying vec2 vP; uniform vec3 uC; uniform float uR, uL, uN, uK;
+          void main(){ float d = length(vP); float a = 0.0;
+            for (int i=0;i<14;i++){ float r = uR - float(i)*uL; if (float(i) >= uN || r < 0.02) break; float w = 0.007 + 0.014*r; float e = (d-r)/w;
+              a += (e > 0.0 ? exp(-e*e) : exp(-e*e*0.08)*0.8)*exp(-r*uK); }
+            gl_FragColor = vec4(uC*a, 1.0); }`,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    this.ripple.rotation.x = -Math.PI / 2;
+    s.extra.add(this.ripple);
     // built in the middle of a frame, after the stage hid everything
     for (const o of s.extra.children) o.visible = false;
   }
@@ -275,8 +271,8 @@ export class Props {
   }
 
   /** Rings on the floor. `r` how far the first has travelled, `n` how many follow it, `gap` metres between them, `fade` per metre. */
-  wave(i: number, at: V3, r: number, color: THREE.ColorRepresentation, k: number, o: {n?: number; gap?: number; fade?: number} = {}) {
-    const w = this.waves[i];
+  wave(at: V3, r: number, color: THREE.ColorRepresentation, k: number, o: {n?: number; gap?: number; fade?: number} = {}) {
+    const w = this.ripple;
     const u = w.material.uniforms;
     w.visible = k > 0.002;
     w.position.copy(at);
