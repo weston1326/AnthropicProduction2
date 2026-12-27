@@ -19,8 +19,17 @@ Built with Remotion + React. The viewer should keep asking "what happens next?" 
 ## Main reference (applies to every video)
 - **Main reference reel:** [Instagram reel DhTjnzJNH7O](https://www.instagram.com/reel/DhTjnzJNH7O/)
 - Use it as the primary guide for all aspects of each video: style, format, hooks, pacing, camera, captions, sound, and ending. Copy the style only, never its script, footage, or audio.
-- Its frames and timing have not been studied yet. Fill in the details here after watching it.
 - If a reference reel below conflicts with this one, follow this one.
+
+**What the reel does (studied from contact sheets, 145 s, 720x1280, 24 fps):**
+- **Hook:** a second-person line over a 3D close-up ("Imagine falling... pitch black."). The threat is shown in the first seconds.
+- **Structure:** one episode with a choice at the end. Scenes are linked by whip cuts and camera moves.
+- **Captions:** one short white line per beat (1–5 words), bold, two-thirds down the frame. The key word changes color.
+- **Props and motifs:** sleep mask with a crescent moon, plane cabin in cold blue night light, a red on-screen countdown ("TIME TO LANDING 0:47"), a numbered safety card with three rules shown on screen ("WHEN THE CABIN LIGHTS ARE OFF, SLEEP.").
+- **Antagonist:** a pale, stiff-faced figure with black eye sockets and a wide grin, lit by a single warm light and a red glow.
+- **Pacing:** a caption or a cut every 1–3 s. Slower, quieter beats right before the reveal.
+- **Ending:** a choice card on screen: "COMMENT A OR B" with the two options as labeled buttons ("OPEN YOUR EYES" / "KEEP THEM CLOSED"), and "The winning choice opens Episode 2."
+- **Length conflict:** this reel runs about 145 s. The project rule is 45–85 s, so keep the project rule; use this reel for style only.
 
 ## Look (use if necessary for storyline)
 - **3D look:** pale 3D stickman, realistic light and shadows, fog, blurred backgrounds. Reference reel C is the closest match.
