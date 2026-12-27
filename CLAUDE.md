@@ -16,6 +16,12 @@ Built with Remotion + React. The viewer should keep asking "what happens next?" 
 - Music: always include one suspense track. Pick the track that fits each video's mood.
 - Sound effects: semi-heavy. Use them to back up key visual moments (phone buzz, footsteps, drips, door creaks, breaths, heartbeat).
 
+## Main reference (applies to every video)
+- **Main reference reel:** [Instagram reel DhTjnzJNH7O](https://www.instagram.com/reel/DhTjnzJNH7O/)
+- Use it as the primary guide for all aspects of each video: style, format, hooks, pacing, camera, captions, sound, and ending. Copy the style only, never its script, footage, or audio.
+- Its frames and timing have not been studied yet. Fill in the details here after watching it.
+- If a reference reel below conflicts with this one, follow this one.
+
 ## Look (use if necessary for storyline)
 - **3D look:** pale 3D stickman, realistic light and shadows, fog, blurred backgrounds. Reference reel C is the closest match.
 - **Stick figure:** round black eye sockets with small glowing white pupils (they change shape to show emotion). No mouth. Thin limbs, a rounded head.
@@ -80,6 +86,7 @@ Say which one you picked in the video's notes file.
 
 ## Rules for Claude
 - Read this file at the start of every session.
+- Check the "Main reference" reel before building any video.
 - Before building a new video, check it against every rule above: Remotion + React, no stick-figure skill, stick figures allowed, ElevenLabs via its plugin, music, sound effects, ending choice, length 45–85 s, suspense throughout.
 - If a rule conflicts with a request, follow the request and mention the conflict in one line.
 - Ask before changing any "Non-negotiables" rule.
