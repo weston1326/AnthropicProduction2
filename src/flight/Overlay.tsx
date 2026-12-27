@@ -1,25 +1,27 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {Hook, Pick, RuleTag, type Tag, type Word} from '../night2/Overlay';
-import {clamp, eout, hit, lerp, ss} from '../three/util';
+import {clamp, eout, hit, ss} from '../three/util';
 import {FPS} from '../timeline';
 import {BLUE, Captions, ClockBar, heavy, outline, RED, row, YELLOW} from '../ui/Overlay';
-import {altitude, at, captions, ding, light, reveal, storyClock, until} from './timeline';
+import {altitude, at, captions, dark, ding, END, flash, light, reveal, storyClock, until} from './timeline';
 
 /** On the beat of the voice. */
 const HOOK: Word[][] = [
-  [['THERE’S', 0], ['NO', 0]],
-  [['FLIGHT', 0.7, true], ['ATTENDANT', 0.94, true]],
-  [['ON', 1.42], ['THIS', 1.56], ['PLANE', 1.74]],
+  [['IMAGINE', 0]],
+  [['YOU', 0.58, true], ['FALL', 1.0, true], ['ASLEEP', 1.28, true]],
+  [['ON', 1.78], ['AN', 2.2], ['OVERNIGHT', 2.34]],
+  [['FLIGHT', 2.74]],
 ];
 
 /** Each rule when he gives it, and again when it is under pressure. */
 const TAGS: Tag[] = [
-  [at('one'), 9.1, 1, 'DON’T DRINK IT'],
-  [at('two'), 11.25, 2, 'DON’T CALL FOR HER'],
-  [at('three'), 13.5, 3, 'SMILE BACK'],
-  [at('so'), 24.6, 3, 'SMILE BACK'],
-  [at('called') + 0.5, 32, 2, 'DON’T CALL FOR HER'],
+  [at('one'), 35.0, 1, 'DON’T DRINK IT'],
+  [at('two'), 37.9, 2, 'DON’T CALL FOR HER'],
+  [at('three'), 42.4, 3, 'NEVER SMILE BACK'],
+  [43.9, 47.65, 1, 'DON’T DRINK IT'],
+  [at('capsays'), 56.0, 3, 'NEVER SMILE BACK'],
+  [at('called') + 0.5, 69.2, 2, 'DON’T CALL FOR HER'],
 ];
 
 /** Which plane, and how high. Nobody in the film mentions that it is falling. */
@@ -45,13 +47,13 @@ const plate: React.CSSProperties = {padding: '0 40px 34px', background: 'radial-
 /** The question viewers answer in the comments. */
 const EndCard: React.FC<{t: number}> = ({t}) => {
   const q = at('trust');
-  if (t < q) return null;
+  if (t < q || t > END - 0.45) return null;
   const c = until('her') + 0.3;
   const k = eout(c, c + 0.16, t);
   const beat = t > c + 0.6 ? 0.045 * hit(c + 0.6 + Math.floor((t - c - 0.6) / 0.75) * 0.75, t, 0.14) : 0;
   const pop = (t0: number): React.CSSProperties => ({display: 'inline-block', opacity: clamp(eout(t0, t0 + 0.1, t) * 3), transform: `scale(${1.4 - 0.4 * eout(t0, t0 + 0.12, t)})`});
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={{opacity: 1 - ss(END - 0.75, END - 0.45, t)}}>
       <Pick t={t} t0={at('her')} word="HER" sub={'she gave you\nthe warning'} small={41} color={YELLOW} style={{...plate, top: 830, left: 52 - 40}} />
       <Pick t={t} t0={at('him')} word="HIM" sub={'he gave you\nthe rules'} small={41} color={BLUE} style={{...plate, top: 905, left: 742 - 40}} />
       {t < c ? (
@@ -69,6 +71,13 @@ const EndCard: React.FC<{t: number}> = ({t}) => {
           </span>
         </div>
       )}
+      {t > at('last') ? (
+        <div style={row(1448)}>
+          <span style={{...heavy(88), color: '#fff', ...outline(18), ...pop(at('last'))}}>
+            Go back to <span style={{color: YELLOW}}>sleep</span>
+          </span>
+        </div>
+      ) : null}
     </AbsoluteFill>
   );
 };
@@ -85,10 +94,10 @@ export const CoverText: React.FC = () => (
 
 export const Overlay: React.FC = () => {
   const t = useCurrentFrame() / FPS;
-  const jump = Math.max(...[ding, light, reveal].map((x) => hit(x, t, 0.12)));
+  const jump = Math.max(...[flash, ding, light, reveal].map((x) => hit(x, t, 0.12)));
   return (
     <AbsoluteFill>
-      <Hook t={t} lines={HOOK} end={lerp(until('none'), at('poured'), 0.5)} top={1160} size={106} big={106} />
+      <Hook t={t} lines={HOOK} end={dark} top={1120} size={106} big={118} />
       <RuleTag t={t} tags={TAGS} top={350} />
       <Captions t={t} list={captions} />
       <ClockBar c={storyClock(t)} scale={1 + 0.4 * jump} />

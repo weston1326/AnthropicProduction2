@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {bend, DAD, Figure, KID, limbMaterial, Tube, UNKNOWN, type Build, type Pose} from '../three/figure';
+import {Face, keys, sheet, skinAt, tightHair} from './face';
 import {mesh, std} from '../three/room';
 import type {Stage} from '../three/stage';
 import * as T from '../three/textures';
@@ -7,7 +8,7 @@ import {clamp, lerp, n1, rng, ss, v, V3} from '../three/util';
 
 // Who is on board: her, him, and the people who drank theirs. Nobody has a mouth.
 
-export const HER: Build = {color: '#efebe4', head: [0.15, 0.196, 0.153], neck: 0.13, torso: 0.54, hip: 1.03, thigh: 0.51, shin: 0.51, upper: 0.36, fore: 0.37, hand: 0.1, finger: 1.4, shoulder: 0.13, r: 0.0275, eye: [0.27, 0.4, 0.08]};
+export const HER: Build = {color: '#cccfd6', head: [0.142, 0.198, 0.158], neck: 0.2, torso: 0.6, hip: 1.18, thigh: 0.6, shin: 0.6, upper: 0.5, fore: 0.54, hand: 0.106, finger: 2.1, shoulder: 0.125, r: 0.0235, eye: [0.27, 0.4, 0.08]};
 const HIM: Build = {...UNKNOWN, color: '#8d8890', head: [0.142, 0.206, 0.152], neck: 0.12, torso: 0.6, hip: 1.05, thigh: 0.53, shin: 0.53, upper: 0.46, fore: 0.47, hand: 0.112, finger: 1.75, shoulder: 0.17, r: 0.0285, eye: [0.31, 0.4, 0.05]};
 const PAX: Build[] = [
   {...DAD, torso: 0.46, color: '#e2ddd4'},
@@ -21,12 +22,6 @@ type Env = THREE.Texture | null;
 const NAVY = '#141d33';
 const WAX = '#a40d14';
 
-/** Smooth line through (position, value) points. */
-const keys = (...k: [number, number][]) => (t: number) => {
-  let i = 0;
-  while (i < k.length - 2 && t > k[i + 1][0]) i++;
-  return lerp(k[i][1], k[i + 1][1], ss(k[i][0], k[i + 1][0], t));
-};
 const cloth = () => ({bumpMap: T.weave([3, 9]), bumpScale: 0.35});
 const put = (o: THREE.Object3D, at: V3, up: V3, fwd: V3) => {
   const x = v().crossVectors(up, fwd).normalize();
@@ -152,7 +147,7 @@ export class Smile {
   readonly mesh: THREE.Mesh;
   private c: [CanvasRenderingContext2D, THREE.CanvasTexture][] = [];
   private key = '';
-  constructor(f: Figure, env: Env, private rough = 1, width = 0.86) {
+  constructor(private f: Figure, env: Env, private rough = 1, width = 0.86, private skin = false) {
     for (let i = 0; i < 2; i++) {
       const c = document.createElement('canvas');
       c.width = SW;
@@ -163,11 +158,19 @@ export class Smile {
       this.c.push([c.getContext('2d')!, t]);
     }
     const geo = new THREE.SphereGeometry(1, 64, 40, Math.PI / 2 - width, width * 2, Math.PI / 2 + 0.16, 0.86);
-    this.mesh = mesh(geo, new THREE.MeshStandardMaterial({map: this.c[0][1], bumpMap: this.c[1][1], bumpScale: 2.2, transparent: true, depthWrite: false, roughness: 0.3, envMap: env, envMapIntensity: 0.4}), f.head, [0, 0, 0], false);
+    this.mesh = mesh(geo, new THREE.MeshStandardMaterial({map: this.c[0][1], bumpMap: this.c[1][1], bumpScale: 2.2, transparent: true, depthWrite: false, roughness: 0.3, envMap: env, envMapIntensity: 0.4, emissive: '#ff1208', emissiveMap: this.c[0][1], emissiveIntensity: 0}), f.head, [0, 0, 0], false);
     this.mesh.scale.set(...f.b.head).multiplyScalar(1.011);
     this.set(0);
   }
-  set(smear: number) {
+  /** On her it follows the skin, and `wide` 0..1 pulls the corners from her cheeks to her ears. */
+  private stretch = -1;
+  set(smear: number, wide = 0) {
+    if (this.skin && Math.abs(wide - this.stretch) > 0.002) {
+      this.stretch = wide;
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = sheet(72, 44, (x, y) => skinAt(this.f.b.head, (2 * x - 1) * lerp(0.56, 1.34, wide), -0.66 + (y - 0.31) * lerp(0.58, 0.98, wide), 0.007));
+      this.mesh.scale.setScalar(1);
+    }
     const key = smear.toFixed(3);
     this.mesh.visible = true;
     if (key === this.key) return;
@@ -192,11 +195,13 @@ export class Crew {
   private skirt = new Tube(40, 32);
   private scarf = new THREE.Group();
   private tails = [new Tube(12, 12), new Tube(12, 12)];
+  private throat = [new Tube(20, 28), new Tube(16, 10), new Tube(16, 10)];
   private pin = new THREE.Group();
   private buttons: THREE.Mesh[] = [];
   private shoes: THREE.Group[] = [];
   private shirt = new THREE.Group();
   readonly cap = new THREE.Group();
+  private face: Face;
   private suit: {m: THREE.MeshStandardMaterial; color: THREE.Color; env: number}[] = [];
 
   constructor(s: Stage) {
@@ -213,6 +218,7 @@ export class Crew {
     this.herJacket = new Jacket(her, NAVY, env, {body: [[0, 0.079], [0.18, 0.077], [0.46, 0.053], [0.78, 0.069], [0.92, 0.063], [1, 0.03]], arm: 0.0345, cuffs: '#e9e7e2'});
     const wool = std({color: NAVY, roughness: 0.62, envMap: env, envMapIntensity: 0.16, ...cloth()});
     mesh(this.skirt.geo, wool, her.group).frustumCulled = false;
+    for (const t of this.throat) mesh(t.geo, her.skin, her.group).frustumCulled = false;
     her.group.add(this.scarf, this.pin);
     const roll = mesh(new THREE.TorusGeometry(0.0375, 0.0165, 14, 40).rotateX(Math.PI / 2), red, this.scarf);
     roll.scale.y = 1.15;
@@ -239,8 +245,7 @@ export class Crew {
       this.shoes.push(g);
       her.feet[i].visible = false;
     }
-    this.hair(env);
-    this.smile = new Smile(her, env, 0.7);
+    this.smile = new Smile(her, env, 0.7, 0.86, true);
     this.smiles = this.pax.map((f, i) => new Smile(f, env, 1.5, 0.8 + 0.05 * (i % 3)));
 
     // his
@@ -268,6 +273,8 @@ export class Crew {
     him.head.add(this.cap);
     this.peaked(env, std({color: '#d9ab4a', roughness: 0.25, metalness: 0.95, envMap: env, envMapIntensity: 0.9}));
     for (const f of [her, him, s.kid, this.pax[2]]) f.refine(); // everyone who gets a close-up
+    this.face = new Face(her, env);
+    tightHair(her, env);
     // his fingertips are the colour of her lipstick, from the first picture on
     const stained = limbMaterial(HIM.color, him.rim);
     stained.vertexColors = true;
@@ -290,44 +297,6 @@ export class Crew {
       if (m?.isMeshStandardMaterial && m !== him.skin && !m.userData.carved && !this.suit.some((x) => x.m === m)) this.suit.push({m, color: m.color.clone(), env: m.envMapIntensity});
     });
     for (const x of s.extra.children) x.visible = false;
-  }
-
-  /** Black hair, pulled back hard. It dips under the skin at the hairline. */
-  private hair(env: Env) {
-    const [hx, hy, hz] = HER.head;
-    const strands = T.tex(1024, 256, (g, w, h) => {
-      g.fillStyle = '#777';
-      g.fillRect(0, 0, w, h);
-      const R = rng(8);
-      for (let i = 0; i < 1500; i++) {
-        g.fillStyle = `rgba(${R() > 0.5 ? '255,255,255' : '0,0,0'},${0.1 + 0.4 * R()})`;
-        g.fillRect(R() * w, 0, 0.6 + 2 * R(), h);
-      }
-    }, false);
-    const m = std({color: '#0b090c', roughness: 0.36, bumpMap: strands, bumpScale: 1.4, envMap: env, envMapIntensity: 0.55});
-    const geo = new THREE.SphereGeometry(1, 144, 96);
-    const a = geo.attributes.position as THREE.BufferAttribute;
-    const line = keys([0, 0.66], [0.5, 0.56], [1.0, 0.2], [1.5, -0.14], [2.0, -0.4], [3.15, -0.62]);
-    const p = v();
-    const seen: boolean[] = [];
-    for (let i = 0; i < a.count; i++) {
-      p.fromBufferAttribute(a, i);
-      const phi = Math.abs(Math.atan2(p.x, p.z));
-      const k = ss(-0.05, 0.075, p.y - line(phi) - 0.012 * n1(Math.atan2(p.x, p.z) * 9, 3));
-      const r = lerp(0.955, 1.046, k);
-      seen.push(k > 0);
-      a.setXYZ(i, p.x * r * hx, p.y * r * hy, p.z * r * hz);
-    }
-    geo.computeVertexNormals();
-    // the rest would show through her eye sockets
-    const ix = Array.from(geo.index!.array);
-    geo.setIndex(ix.filter((_, i) => [0, 1, 2].some((j) => seen[ix[i - (i % 3) + j]])));
-    mesh(geo, m, this.her.head);
-    const bun = mesh(new THREE.SphereGeometry(0.066, 48, 32), m, this.her.head, [0, hy * 1.14, -hz * 0.5]);
-    bun.scale.set(1, 0.82, 1);
-    bun.rotation.x = -0.5;
-    const band = mesh(new THREE.TorusGeometry(0.043, 0.0115, 12, 40), std({color: '#8e0f18', roughness: 0.5}), this.her.head, [0, hy * 0.985, -hz * 0.42]);
-    band.rotation.x = Math.PI / 2 - 0.5;
   }
 
   private peaked(env: Env, gold: THREE.Material) {
@@ -384,10 +353,11 @@ export class Crew {
     c.rotation.x = 0.03;
   }
 
-  /** Her, in uniform. `smear` is how far the smile has been wiped; `null` leaves her without one. */
-  hostess(p: Pose, smear: number | null = 0) {
+  /** Her, in uniform. `wide` is how far her smile has grown, `smear` how far it has been wiped; `null` leaves her without one. */
+  hostess(p: Pose, smear: number | null = 0, wide = 0) {
     const {her} = this;
     her.pose(p);
+    this.face.look(p.eyes);
     this.herJacket.follow();
     const {hip, mid, top, up, K, F} = her.bones;
     const fwd = v(0, -up.z, up.y).normalize();
@@ -395,6 +365,11 @@ export class Crew {
     const drop = knees.sub(hip);
     this.skirt.set(Array.from({length: 40}, (_, i) => hip.clone().addScaledVector(up, 0.03).addScaledVector(drop, (i / 39) * 1.02)), keys([0, 0.06], [0.12, 0.081], [0.4, 0.092], [0.97, 0.083], [0.975, 0.083], [1, 0.004]));
     put(this.scarf, top.clone().addScaledVector(up, 0.012), up, fwd);
+    // a neck with cords in it
+    const jaw = (x: number, y: number, z: number) => v(x, y, z).applyQuaternion(her.head.quaternion).add(her.head.position);
+    const base = (x: number, z: number) => top.clone().addScaledVector(up, 0.01).addScaledVector(fwd, z).add(v(x, 0, 0));
+    this.throat[0].set(bend(base(0, 0), top.clone().addScaledVector(up, HER.neck * 0.7), jaw(0, -0.12, -0.02), 20, 0.6), keys([0, 0.034], [0.3, 0.0245], [0.72, 0.0235], [1, 0.058]));
+    for (const k of [1, -1]) this.throat[k > 0 ? 1 : 2].set(bend(base(k * 0.006, 0.026), top.clone().addScaledVector(up, HER.neck * 0.62).addScaledVector(fwd, 0.017).add(v(k * 0.0155, 0, 0)), jaw(k * 0.06, -0.09, 0.01), 16, 0.6), keys([0, 0.0085], [0.5, 0.0072], [1, 0.012]));
     const chest = mid.clone().lerp(top, 0.52);
     put(this.pin, chest.clone().addScaledVector(fwd, 0.0655).add(v(0.03, 0, 0)), up, fwd.clone().add(v(0.45, 0, 0)).normalize());
     this.buttons.forEach((b, i) => {
@@ -403,7 +378,7 @@ export class Crew {
     });
     this.shoes.forEach((g, i) => g.position.copy(F[i]).add(v(0, 0.0, 0)));
     if (smear === null) this.smile.mesh.visible = false;
-    else this.smile.set(smear);
+    else this.smile.set(smear, wide);
   }
 
   /** `lit` is how much light he lets fall on himself, `hands` the same for his hands. */
@@ -422,10 +397,12 @@ export class Crew {
     }
   }
 
-  passenger(i: number, p: Pose, smile = true) {
+  /** `glow`: how much their smile shines in the dark. */
+  passenger(i: number, p: Pose, smile = true, glow = 0) {
     const f = this.pax[i];
     f.pose(p);
     this.smiles[i].mesh.visible = smile;
+    (this.smiles[i].mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = glow;
   }
 }
 

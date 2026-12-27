@@ -241,6 +241,142 @@ const sign = (w: number, h: number, bg: string, fg: string, lines: [string, numb
     }
   });
 
+// ---------------------------------------------------------------- the safety card
+
+export const CARD = {w: 0.2, h: 0.33};
+const CW = 1024;
+const CH = 1690;
+const RULE: [string, number, number, boolean?][] = [['IF THE FLIGHT', 838, 132], ['ATTENDANT', 966, 132], ['SMILES AT YOU,', 1094, 132], ['SMILE BACK.', 1254, 176, true]];
+
+/** `said` words of the rule have been read out. `turned`: the woman in the picture has noticed you. */
+const printCard = (g: CanvasRenderingContext2D, said: number, turned: boolean) => {
+  const INK = '#1b2433';
+  const box = (x: number, y: number, w: number, h: number, r: number, fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.fill();
+  };
+  const line = (w: number, c: string, ...p: number[]) => {
+    g.strokeStyle = c;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+    g.stroke();
+  };
+  const oval = (x: number, y: number, a: number, b: number, fill: string, edge = 0) => {
+    g.beginPath();
+    g.ellipse(x, y, a, b, 0, 0, 7);
+    g.fillStyle = fill;
+    g.fill();
+    if (edge) {
+      g.strokeStyle = INK;
+      g.lineWidth = edge;
+      g.stroke();
+    }
+  };
+  const smile = (x: number, y: number, r: number, w: number, a = 0.42) => {
+    g.strokeStyle = '#c0151b';
+    g.lineWidth = w;
+    g.beginPath();
+    g.arc(x, y, r, Math.PI * a * 0.42, Math.PI * (1 - a * 0.42));
+    g.stroke();
+  };
+  g.lineCap = g.lineJoin = 'round';
+  g.clearRect(0, 0, CW, CH);
+  box(0, 0, CW, CH, 52, '#e9e7dd');
+  g.save();
+  g.clip();
+  g.fillStyle = '#a8141b';
+  g.fillRect(0, 0, CW, 168);
+  g.fillStyle = '#fff';
+  g.textAlign = 'left';
+  g.fontStretch = 'condensed';
+  g.font = '800 92px Archivo';
+  g.fillText('SAFETY CARD', 62, 116, 610);
+  g.font = '700 44px Archivo';
+  g.textAlign = 'right';
+  g.fillText('FLIGHT 341', 962, 108, 240);
+  // where your thumbs go
+  g.fillRect(0, CH - 236, CW, 236);
+  g.fillStyle = '#a8141b';
+  g.fillRect(0, CH - 230, CW, 230);
+  g.fillStyle = '#f0d9d6';
+  g.textAlign = 'center';
+  g.font = '700 38px Archivo';
+  g.fillText('DO NOT REMOVE', CW / 2, CH - 124, 420);
+  g.fillText('FROM AIRCRAFT', CW / 2, CH - 76, 420);
+  g.textAlign = 'left';
+
+  // one: she smiles at you
+  const [y0, y1] = [208, 676];
+  box(62, y0, 438, y1 - y0, 26, '#c3d2e2');
+  box(524, y0, 438, y1 - y0, 26, '#c3d2e2');
+  g.save();
+  g.beginPath();
+  g.roundRect(62, y0, 438, y1 - y0, 26);
+  g.clip();
+  g.fillStyle = '#9fb3c8';
+  g.fillRect(62, 610, 438, 80);
+  line(46, '#53637a', 150, 660, 128, 440); // seat
+  line(46, '#53637a', 160, 610, 262, 610);
+  line(26, INK, 178, 580, 176, 500); // you
+  line(20, INK, 180, 584, 268, 584, 282, 670);
+  line(16, INK, 178, 520, 226, 560, 258, 552);
+  oval(180, 448, 45, 47, '#f4f2ea', 9);
+  oval(198, 440, 6, 9, INK);
+  line(58, '#22304c', 418, 690, 414, 470, 384, 356); // her: too tall for the picture
+  line(18, INK, 392, 396, 344, 500, 282, 532);
+  line(18, INK, 400, 400, 452, 520, 440, 640);
+  line(20, '#e9e7dd', 382, 346, 352, 306);
+  line(24, '#b3141b', 396, 352, 366, 344);
+  oval(turned ? 338 : 350, 236, 27, 25, INK);
+  oval(326, 282, 50, 62, '#f4f2ea', 9);
+  g.fillStyle = INK;
+  g.beginPath();
+  g.ellipse(328, 268, 53, 56, 0, Math.PI * 1.03, Math.PI * (turned ? 1.97 : 2.12));
+  g.fill();
+  if (turned) {
+    for (const x of [307, 345]) {
+      oval(x, 284, 13, 15, '#fff', 4);
+      oval(x, 285, 4.5, 4.5, '#000');
+    }
+    smile(326, 288, 41, 9, 0.2);
+  } else {
+    oval(300, 280, 5, 9, INK);
+    smile(300, 292, 26, 8);
+  }
+  g.restore();
+  // two: you smile back
+  oval(743, 436, 150, 156, '#f4f2ea', 14);
+  for (const x of [686, 800]) oval(x, 408, 17, 25, INK);
+  smile(743, 446, 82, 20);
+  oval(888, 604, 48, 48, '#2f8f4e');
+  line(14, '#fff', 866, 606, 883, 624, 912, 586);
+
+  let k = 0;
+  for (const [text, y, size, red] of RULE) {
+    g.font = `900 ${size}px Archivo`;
+    g.font = `900 ${size * Math.min(1, 900 / g.measureText(text).width)}px Archivo`;
+    let x = 62;
+    for (const w of text.split(' ')) {
+      g.fillStyle = k++ < said ? (red ? '#c4121a' : '#10151f') : '#b9bdc0';
+      g.fillText(w, x, y);
+      x += g.measureText(w + ' ').width;
+    }
+  }
+  // the last line, which somebody did not want you to read
+  g.fillStyle = '#4b5361';
+  g.font = '700 50px Archivo';
+  g.fillText('IF YOU CAN’T SMILE,', 64, 1360);
+  const R = rng(14);
+  const from = 64 + g.measureText('IF YOU CAN’T SMILE, ').width;
+  g.fillText('DO NOT LET HER SEE', from, 1360);
+  for (let i = 0; i < 26; i++) line(5 + 7 * R(), '#0c0d10', from - 12 + 10 * R(), 1322 + 44 * R(), from + 430 + 22 * R(), 1322 + 44 * R());
+  g.restore();
+};
+
 // ---------------------------------------------------------------- the coiled cord
 
 /** From its hook, down to the floor, along the aisle and up behind you. */
@@ -401,6 +537,8 @@ const paperTone = (g: CanvasRenderingContext2D, w: number, h: number) => {
 interface Rows {
   /** hides seats that would stand between the camera and the picture */
   hide?: (row: number, seat: Letter) => boolean;
+  /** no folded tray on the seat in front of you */
+  down?: boolean;
 }
 
 export class Cabin {
@@ -410,6 +548,9 @@ export class Cabin {
   readonly tray = new THREE.Group();
   readonly cup = new THREE.Group();
   readonly napkin: THREE.Mesh;
+  readonly card = new THREE.Group();
+  readonly pocket = new THREE.Group();
+  private leaf: {g: CanvasRenderingContext2D; tex: THREE.CanvasTexture; geo: THREE.BufferGeometry; key: string};
   readonly cart = new THREE.Group();
   readonly cord: THREE.Mesh;
   /** The last bit of cord, from behind your seat up to the handset. */
@@ -426,13 +567,17 @@ export class Cabin {
   private seats: THREE.InstancedMesh[] = [];
   private screens: THREE.InstancedMesh;
   private screenMat: THREE.MeshBasicMaterial;
+  private leds: THREE.Mesh[] = [];
   private cove = new THREE.MeshBasicMaterial();
   private strips = new THREE.MeshBasicMaterial();
+  private galley = new THREE.MeshBasicMaterial();
   private redStrips = new THREE.MeshBasicMaterial();
   private exit: THREE.MeshBasicMaterial;
   private onAir = new THREE.MeshBasicMaterial();
   readonly button: THREE.MeshStandardMaterial;
   private belts: THREE.MeshBasicMaterial;
+  /** CREW CALL, above the loudspeaker. */
+  readonly sign: THREE.Mesh;
   readonly lens: THREE.MeshBasicMaterial;
   private led = new THREE.MeshBasicMaterial();
   readonly key: THREE.Mesh;
@@ -461,6 +606,7 @@ export class Cabin {
       for (const [pts, m, n] of [[WALL, wall, 22], [RAIL, rail, 8], [BIN, bin, 20], [CEIL, ceil, 10]] as [P2[], THREE.Material, number][]) mesh(loft(pts, side, n), m, h, [0, 0, 0], false);
       const led = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, TAIL - NOSE), this.cove);
       led.position.set(side * 0.742, 2.072, (TAIL + NOSE) / 2);
+      this.leds.push(led);
       h.add(led);
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, TAIL - NOSE - 2.2), this.strips);
       strip.position.set(side * 0.255, 0.003, (TAIL + NOSE) / 2 + 1.1);
@@ -580,7 +726,7 @@ export class Cabin {
       mesh(rbox(1.25, 2.3, 0.62, 0.02), plastic('#79818d', 0.5, {bumpMap: speck, bumpScale: 0.12}), f, [side * 1.27, 1.1, NOSE + 0.3]);
       mesh(rbox(0.05, 2.1, 0.02, 0.008), steel, f, [side * 0.655, 1.05, NOSE + 0.615]);
     }
-    const lamp = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.16).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: new THREE.Color('#a9c8ff').multiplyScalar(2.2)}));
+    const lamp = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.16).rotateX(Math.PI / 2), this.galley);
     lamp.position.set(0.04, 2.168, NOSE + 0.95);
     f.add(lamp);
     const exit = sign(512, 192, '#160202', '#ff3a28', [['EXIT', 150, 168]]);
@@ -651,7 +797,7 @@ export class Cabin {
     dot.position.set(GRILLE.x + 0.058, 1.6435, GRILLE.z + 0.035);
     o.add(dot);
     this.belts = new THREE.MeshBasicMaterial({map: sign(512, 150, '#0a0c10', '#ffd9a8', [['CREW CALL', 108, 96]])});
-    const belt = new THREE.Mesh(new THREE.PlaneGeometry(0.115, 0.034).rotateX(Math.PI / 2).rotateY(0), this.belts);
+    const belt = (this.sign = new THREE.Mesh(new THREE.PlaneGeometry(0.115, 0.034).rotateX(Math.PI / 2).rotateY(0), this.belts));
     belt.position.set(-0.985, 1.6433, -0.03);
     o.add(belt);
 
@@ -725,6 +871,58 @@ export class Cabin {
     this.napkin = mesh(sheet, std({map: nt, roughness: 0.96, bumpMap: T.weave([5, 5]), bumpScale: 0.35, side: THREE.DoubleSide}), E);
     this.napkin.position.copy(NAPKIN);
     this.write(0);
+
+    // the pocket in front of your knees, and what is in it
+    const pk = this.pocket;
+    E.add(pk);
+    pk.position.set(SEAT.C, 0, -PITCH);
+    const hem = (x: number) => 0.518 - 0.012 * (1 - Math.pow(x / 0.18, 2));
+    const bag = warp(new THREE.PlaneGeometry(0.36, 1, 30, 16), (p) => {
+      const k = p.y + 0.5;
+      p.y = lerp(0.3, hem(p.x), k);
+      p.z = 0.236 + (0.02 + 0.026 * Math.sin(Math.PI * Math.min(1, k * 0.86))) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(p.x) / 0.181, 6)), 0.5) + 0.0016 * n2(p.x * 26 + 9, k * 5, 4);
+    });
+    bag.computeVertexNormals();
+    mesh(bag, std({color: '#2c3444', roughness: 0.62, bumpMap: seams, bumpScale: 0.8, envMap: env, envMapIntensity: 0.16, side: THREE.DoubleSide}), pk);
+    const band = new Tube(24, 10);
+    band.set(Array.from({length: 24}, (_, i) => {
+      const x = lerp(-0.18, 0.18, i / 23);
+      return v(x, hem(x), 0.236 + 0.036 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / 0.181, 6)), 0.5));
+    }), () => 0.0058);
+    mesh(band.geo, std({color: '#151a24', roughness: 0.8}), pk).frustumCulled = false;
+    const mag = mesh(rbox(0.19, 0.25, 0.004, 0.0015), std({color: '#1c2a3c', roughness: 0.4, envMap: env, envMapIntensity: 0.3}), pk, [-0.055, 0.42, 0.2445]);
+    mag.rotation.set(-0.03, 0, 0.05);
+
+    // the safety card
+    const cc = document.createElement('canvas');
+    cc.width = CW;
+    cc.height = CH;
+    const ct2 = new THREE.CanvasTexture(cc);
+    ct2.colorSpace = THREE.SRGBColorSpace;
+    ct2.anisotropy = 8;
+    this.leaf = {g: cc.getContext('2d')!, tex: ct2, geo: new THREE.PlaneGeometry(CARD.w, CARD.h, 14, 20), key: ''};
+    const foil = {roughness: 0.34, envMap: env, envMapIntensity: 0.22, alphaTest: 0.5};
+    mesh(this.leaf.geo, std({map: ct2, ...foil}), this.card);
+    mesh(this.leaf.geo, std({...foil, side: THREE.BackSide, map: T.tex(CW / 2, CH / 2, (g, w, h) => {
+      g.fillStyle = '#d9d8cf';
+      g.beginPath();
+      g.roundRect(0, 0, w, h, 26);
+      g.fill();
+      g.save();
+      g.clip();
+      g.fillStyle = '#a8141b';
+      g.fillRect(0, h - 210, w, 210);
+      g.restore();
+      g.fillStyle = '#a8141b';
+      g.textAlign = 'center';
+      g.translate(w / 2, 0);
+      g.scale(-1, 1); // read from behind
+      g.font = '800 86px Archivo';
+      g.fillText('FOR YOUR', 0, 220, w - 60);
+      g.fillText('SAFETY', 0, 310, w - 60);
+    })}), this.card);
+    E.add(this.card);
+    this.print(0);
 
     // steel pot
     const pot = this.pot;
@@ -801,6 +999,21 @@ export class Cabin {
     for (const x of E.children) x.visible = false;
   }
 
+  /** Prints the safety card: how many words have been read out, and whether she looks up. `flex` bends it. */
+  print(said: number, turned = false, flex = 0) {
+    const {g, tex, geo, key} = this.leaf;
+    const now = `${said} ${turned}`;
+    if (now !== key) {
+      this.leaf.key = now;
+      printCard(g, said, turned);
+      tex.needsUpdate = true;
+    }
+    const a = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < a.count; i++) a.setZ(i, flex * 0.03 * (1 - Math.pow((2 * a.getY(i)) / CARD.h, 2)) + 0.002 * Math.sin(a.getX(i) * 22));
+    a.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+
   /** Runs the cord up to the handset, wherever that is now. */
   plug() {
     const a = cordAt(1);
@@ -813,14 +1026,21 @@ export class Cabin {
   }
 
   /** Puts the plane around you. `cove` blue light along the bins, `floor` the strips in the aisle, `sky` the windows, `maps` the seat-back screens. */
-  show(t: number, o: {cove?: number; floor?: number; sky?: number; maps?: number; tilt?: number; nose?: boolean} & Rows = {}) {
+  /** `lit`: the lights along the ceiling burn from the front as far back as this. */
+  show(t: number, o: {cove?: number; floor?: number; sky?: number; maps?: number; tilt?: number; nose?: boolean; galley?: number; lit?: number} & Rows = {}) {
     this.hull.visible = true;
     this.overhead.visible = true;
     this.nose.visible = o.nose ?? false;
+    const far = Math.max(NOSE + 0.001, o.lit ?? TAIL);
+    for (const l of this.leds) {
+      l.scale.z = (far - NOSE) / (TAIL - NOSE);
+      l.position.z = (far + NOSE) / 2;
+    }
     this.cove.color.set('#3f7dff').multiplyScalar(0.02 + 1.5 * (o.cove ?? 1));
     this.strips.color.set('#a9d2ff').multiplyScalar(0.02 + 1.1 * (o.floor ?? 1));
     this.redStrips.color.set('#ff2b1c').multiplyScalar(0.02 + 1.6 * (o.floor ?? 1));
     this.exit.color.setScalar(1.6);
+    this.galley.color.set('#a9c8ff').multiplyScalar(2.2 * (o.galley ?? 1));
     this.onAir.color.set('#ff2a18').multiplyScalar(5);
     this.sky.uniforms.uK.value = 1.3 * (o.sky ?? 1);
     this.sky.uniforms.uT.value = t;
@@ -830,6 +1050,9 @@ export class Cabin {
     this.call(0);
     this.key.position.y = 1.6395;
     this.belts.color.setScalar(0.05);
+    this.sign.visible = true;
+    this.tray.position.set(0, 0, 0);
+    this.napkin.position.copy(NAPKIN);
     this.led.color.setScalar(0.02);
     const m = new THREE.Matrix4();
     const letters = Object.keys(SEAT) as Letter[];
@@ -839,7 +1062,7 @@ export class Cabin {
       const off = o.hide?.(row, k) || (row === ROWS + ROW0 - 1 && false);
       m.makeTranslation(SEAT[k], 0, row * PITCH);
       if (off) m.makeScale(1e-6, 1e-6, 1e-6);
-      for (const im of this.seats) im.setMatrixAt(i, m);
+      this.seats.forEach((im, j) => im.setMatrixAt(i, o.down && j === 3 && row === -1 && k === 'C' ? new THREE.Matrix4().makeScale(1e-6, 1e-6, 1e-6) : m)); // 3 is the folded tray
       if (!off && (i * 7) % 5 === 1) m.makeScale(1e-6, 1e-6, 1e-6); // some people switched theirs off
       this.screens.setMatrixAt(i, m);
     }
@@ -868,6 +1091,7 @@ export class Cabin {
   drink(t: number, o: {fill?: number; ring?: number; tilt?: number; at?: V3} = {}) {
     this.cup.visible = true;
     this.cup.position.copy(o.at ?? CUP);
+    this.juice.visible = this.top.visible = o.fill !== 0;
     const y1 = lerp(0.0065, 0.08, o.fill ?? 0.92);
     const r0 = 0.0258;
     const r1 = lerp(0.0258, 0.0316, clamp((y1 - 0.005) / 0.082));

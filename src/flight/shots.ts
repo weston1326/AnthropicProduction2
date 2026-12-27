@@ -3,9 +3,10 @@ import {KID, type Build, type Eyes, type Figure, type Hand, type Pose} from '../
 import {blink, COLD, FEAR} from '../three/shots';
 import type {Cam, Shot, Stage} from '../three/stage';
 import {clamp, ein, eout, hit, lerp, mix, n1, ss, v, V3} from '../three/util';
-import {BUTTON, Cabin, cabin, cordAt, CUP, GRILLE, HOOK, type Letter, NAPKIN, NOSE, pen, PITCH, SEAT, TRAY} from './cabin';
+import {BUTTON, Cabin, cabin, CARD, cordAt, CUP, GRILLE, HOOK, type Letter, NAPKIN, NOSE, pen, PITCH, SEAT} from './cabin';
 import {crew, HER} from './crew';
-import {at, captainTalks, dive, light, reveal, stop, steps, TURN, TURNED, until, WRITE, WROTE} from './timeline';
+import {skinAt} from './face';
+import {at, captainTalks, dark, ding, dive, END, flash, light, reveal, stop, steps, TURN, TURNED, until, WRITE, WROTE} from './timeline';
 
 type P3 = [number, number, number];
 const yawed = (a: number) => new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), a);
@@ -26,6 +27,9 @@ const facing = (f: Figure, p: Pose, to: V3, roll = 0): P3 => {
 };
 /** Vertical angle that makes the picture `w` metres wide at distance `d`. */
 const fit = (w: number, d: number) => (Math.atan((w * 8) / 9 / d) * 360) / Math.PI;
+/** Holds still, then is suddenly somewhere else. That is how she moves. */
+const snap = (t: number, first: number, ...to: [number, number][]) => to.reduce((a, [x, b]) => lerp(a, b, eout(x, x + 0.1, t)), first);
+const snapTo = (t: number, first: V3, ...to: [number, V3][]) => to.reduce((a, [x, b]) => mix(a, b, eout(x, x + 0.1, t)), first);
 const jolt = (t: number, beats: number[], k = 0.08) => beats.reduce((a, b) => a + hit(b, t, k) * Math.sin((t - b) * 95), 0);
 
 // ---------------------------------------------------------------- who sits where
@@ -38,13 +42,17 @@ interface You {
   lean?: number;
   side?: number;
   up?: number;
+  x?: number;
+  z?: number;
   roll?: number;
+  /** seen through your own eyes: only your arms */
+  pov?: boolean;
 }
 /** You, in 14C. Your left hand is on the window side. */
 const you = (s: Stage, o: You = {}) => {
   const rest = (k: number): Hand => ({to: [k * 0.236, 0.688, 0.13], dir: [0, -0.1, 1], palm: [0, -1, 0], curl: 0.6, pole: [k, -0.2, -0.4]});
   const p: Pose = {
-    at: [SEAT.C, o.up ?? 0, 0],
+    at: [SEAT.C + (o.x ?? 0), o.up ?? 0, o.z ?? 0],
     yaw: Math.PI,
     hip: [0, 0.505, -0.05],
     lean: o.lean ?? -0.12,
@@ -58,15 +66,20 @@ const you = (s: Stage, o: You = {}) => {
   };
   p.head = facing(s.kid, p, o.to ?? v(SEAT.C, 1, -3), o.roll);
   s.kid.pose(p);
+  const [, , left, right] = s.kid.group.children; // torso, neck, arms, legs
+  for (const m of s.kid.group.children) m.visible = !o.pov || [left, right, ...s.kid.grips].includes(m as THREE.Mesh);
 };
 interface Her {
-  x: number;
-  z: number;
   yaw: number;
+  x?: number;
   y?: number;
+  z?: number;
+  /** Where the middle of her head should be. She is moved until it is there. */
+  face?: V3;
   hip?: number;
   lean?: number;
   side?: number;
+  curve?: number;
   to?: V3;
   head?: P3;
   roll?: number;
@@ -74,24 +87,34 @@ interface Her {
   R?: Hand;
   eyes?: Partial<Eyes>;
   foot?: [P3, P3];
-  smear?: number | null;
+  /** how far her smile has grown, and how far it has been wiped */
+  wide?: number;
+  smear?: number;
 }
 const her = (s: Stage, o: Her) => {
   const w = crew(s);
   const p: Pose = {
-    at: [o.x, o.y ?? 0, o.z],
+    at: [o.x ?? 0, o.y ?? 0, o.z ?? 0],
     yaw: o.yaw,
-    hip: [0, o.hip ?? 1.06, 0],
+    hip: [0, o.hip ?? 1.12, 0],
     lean: o.lean ?? 0.05,
     side: o.side,
-    curve: 0.35,
+    curve: o.curve ?? 0.35,
     foot: o.foot ?? [[0.055, 0.055, 0.02], [-0.055, 0.055, 0]],
     L: o.L,
     R: o.R,
     eyes: {...COLD, ...o.eyes},
   };
-  p.head = o.head ?? (o.to ? facing(w.her, p, o.to, o.roll) : [0, 0, 0]);
-  w.hostess(p, o.smear === undefined ? 0 : o.smear);
+  const turn = () => (p.head = o.head ?? (o.to ? facing(w.her, p, o.to, o.roll) : [0, 0, o.roll ?? 0]));
+  turn();
+  if (o.face)
+    for (let i = 0; i < 2; i++) {
+      w.her.pose(p);
+      const d = o.face.clone().sub(w.her.headWorld());
+      p.at = [p.at[0] + d.x, p.at[1] + d.y, p.at[2] + d.z];
+      turn();
+    }
+  w.hostess(p, o.smear ?? 0, o.wide ?? 0);
 };
 interface Him {
   x?: number;
@@ -145,6 +168,25 @@ const sleeper = (s: Stage, i: number, seat: Letter, row: number, o: {to?: V3; ro
   p.head = facing(w.pax[i], p, o.to ?? v(SEAT[seat] + 0.2, 0.75, row * PITCH - 1), o.roll ?? 0.2);
   w.passenger(i, p, o.smile ?? true);
 };
+/** The same people, leaning into the aisle. Their bodies face forward and their heads do not. */
+const starer = (s: Stage, i: number, seat: Letter, row: number, to: V3, o: {roll: number; glow: number; eyes: number; out?: number}) => {
+  const w = crew(s);
+  const p: Pose = {
+    at: [SEAT[seat], 0, row * PITCH],
+    yaw: Math.PI,
+    hip: [0, 0.5, -0.05],
+    lean: -0.02,
+    side: Math.sign(SEAT[seat]) * (o.out ?? 0.5),
+    curve: 0.5,
+    foot: [[0.09, 0, 0.36], [-0.09, 0, 0.34]],
+    knee: [0, 0.5, 1],
+    L: {to: [0.17, 0.53, 0.2], dir: [-0.2, -0.3, 1], palm: [0, -1, 0]},
+    R: {to: [-0.17, 0.53, 0.2], dir: [0.2, -0.3, 1], palm: [0, -1, 0]},
+    eyes: {open: 1.25, size: 0.11, glow: o.eyes},
+  };
+  p.head = facing(w.pax[i], p, to, o.roll);
+  w.passenger(i, p, true, o.glow);
+};
 
 // ---------------------------------------------------------------- light
 
@@ -156,6 +198,10 @@ interface Night {
   cove?: number;
   floor?: number;
   maps?: number;
+  sky?: number;
+  down?: boolean;
+  lit?: number;
+  galley?: number;
   nose?: boolean;
   hide?: (row: number, seat: Letter) => boolean;
 }
@@ -164,7 +210,7 @@ const night = (s: Stage, t: number, o: Night = {}): Cabin => {
   s.room.group.visible = false;
   const c = cabin(s);
   const w = crew(s); // both hide everything the first time, so they come before show()
-  c.show(t, {cove: o.cove ?? 0.8, floor: o.floor, maps: o.maps, nose: o.nose, hide: o.hide, tilt: dive(t) * 0.25});
+  c.show(t, {cove: o.cove ?? 0.8, floor: o.floor, maps: o.maps, sky: o.sky, lit: o.lit, down: o.down, galley: o.galley, nose: o.nose, hide: o.hide, tilt: dive(t) * 0.25});
   s.ambient('#7f9fdc', '#141c2e', o.amb ?? 0.42);
   const moon = o.moon ?? 0.7;
   if (moon) s.spot({from: v(-4.4, 2.5, 0.9), to: v(-0.2, 0.75, -0.25), color: COLD_BLUE, power: 60 * moon, angle: 0.34, soft: 0.6, beam: 0.16 * moon, radius: 6, bias: 0.03});
@@ -175,6 +221,7 @@ const night = (s: Stage, t: number, o: Night = {}): Cabin => {
 const lamp = (s: Stage, k = 1, to = v(-0.45, 0.9, -0.1), from = v(-0.66, 1.62, -0.6)) => s.spot({from, to, color: WARM, power: 5.2 * k, angle: 0.72, soft: 0.9, beam: 0.16 * k, near: 0.08, radius: 7, bias: 0.04});
 /** The rows that would stand between the camera and you. */
 const cleared = (row: number, seat: Letter) => row < 0 && row > -4 && 'ABC'.includes(seat);
+const clearer = (row: number, seat: Letter) => row < 0 && row > -4 && 'ABCD'.includes(seat);
 
 // ---------------------------------------------------------------- what they hold
 
@@ -189,6 +236,16 @@ const tip = (c: Cabin, lip: V3, yaw: number, tilt: number, side: number): Hand =
   const palm = on(0, 0, 1);
   const wrist = c.pot.position.clone().add(on(0, 0.1, -0.114)).addScaledVector(dir, -0.09).addScaledVector(palm, -0.03);
   return {world: true, to: wrist.toArray(), dir: dir.toArray(), palm: palm.toArray(), curl: [0.9, 1.15, 1.2, 1.2, 1.25], spread: 0};
+};
+/** You hold the card by its lower corners, turned toward `to`: thumbs in front, fingers behind. */
+const holding = (c: Cabin, at: V3, to: V3, roll = 0): {L: Hand; R: Hand} => {
+  c.card.visible = true;
+  c.card.position.copy(at);
+  c.card.lookAt(to);
+  c.card.rotateZ(roll);
+  const on = (x: number, y: number, z: number) => v(x, y, z).applyQuaternion(c.card.quaternion);
+  const hand = (k: number): Hand => ({world: true, to: on(k * 0.118, -CARD.h / 2 + 0.004, 0.012).add(at).toArray(), dir: on(-k * 0.2, 0.6, -0.75).toArray(), palm: on(-k, 0, 0).toArray(), curl: [0.95, 0.9, 0.95, 1, 1.05], pole: [k, -0.8, -0.2]});
+  return {L: hand(-1), R: hand(1)};
 };
 /** Right hand, thumb and first finger around a lipstick whose tip is at `at` and points along `dir`. The fingers go toward `up`. */
 const pinch = (at: V3, dir: V3, up: V3): Hand => {
@@ -237,7 +294,7 @@ const pushing = (c: Cabin, t: number) => {
   c.cart.visible = true;
   c.cart.position.set(0, 0.0015 * n1(t * 21, 8) * (t < stop ? 1 : 0), z - 0.6);
   const hold = (k: number): Hand => ({world: true, to: [-k * 0.085, 1.03, z - 0.14], dir: [0, -0.1, -1], palm: [0, -1, 0], curl: [0.6, 1.2, 1.2, 1.2, 1.2], pole: [k, -0.4, -0.5]});
-  return {z, pose: {x: 0, z, yaw: Math.PI, hip: 1.05 + g.bob, foot: g.foot, L: hold(1), R: hold(-1), lean: 0.1} as Her};
+  return {z, pose: {x: 0, z, yaw: Math.PI, hip: 1.08 + g.bob, foot: g.foot, L: hold(1), R: hold(-1), lean: 0.14, curve: 1.2} as Her};
 };
 
 // ---------------------------------------------------------------- cameras
@@ -250,172 +307,324 @@ const speakerCam = (k: number, roll = 0, up = 0.035): Cam => ({pos: v(GRILLE.x +
 const buttonCam = (k: number): Cam => ({pos: v(BUTTON.x + lerp(0.1, 0.05, k), lerp(1.37, 1.43, k), 0.12), look: v(BUTTON.x + 0.005, 1.63, BUTTON.z), fov: 30, focus: v(BUTTON.x, 1.63, BUTTON.z), blur: 14, shake: 0.5});
 
 /** When each picture starts. */
-export const CUT = {hook: 0, pour: 2.3, speaker: 3.62, up: 5.25, drink: 7.1, button: 9.1, aisle: 11.25, grin: 13.5, cups: 15.45, faces: 17.05, you: 19.1, blank: 21.85, close: 24.7, wax: 26.2, leave: 28.25, light: 30.1, touch: 32.0, stop: 33.5, turn: 36.0, near: 39.3, lens: 42.2, napkin: 45.9, dont: 50.2, see: 51.6, cord: 53.3, him: reveal, both: 60.6};
+export const CUT = {sleep: 0, smiles: 7.6, pocket: 11.3, card: 15.6, speaker: 21.2, far: 24.15, closer: 27.5, pot: 31.3, button: 35.0, tall: 37.9, never: 39.15, pour: 42.4, cups: 45.5, you: 47.65, held: 51.0, no: 53.6, blank: 56.0, close: 59.6, wax: 61.2, leave: 63.35, light: 65.15, touch: 67.3, stop: 69.2, turn: 71.4, near: 76.2, lens: 79.1, napkin: 81.75, dont: 87.2, see: 88.85, cord: 90.7, him: reveal, both: 101.05};
 
-/** Her, bent over you from the aisle with the pot. */
-const pouring = (s: Stage, c: Cabin, t: number, o: {lip: V3; tilt: number; to: V3; roll?: number; eyes?: Partial<Eyes>}) =>
-  her(s, {x: 0.166, y: -0.18, z: 0.24, yaw: -2.35, lean: 0.8, to: o.to, roll: o.roll, eyes: o.eyes, R: {...tip(c, o.lip, -1.9, o.tilt, -1), pole: [0.4, 0.8, -0.6]}, L: {to: [0.2, 0.8, 0.12]}});
+/** When each word on the card is read out, and when the woman in the picture looks up. */
+const SAID = [17.24, 17.38, 17.56, 17.82, 18.16, 18.6, 18.9, 19.67, 20.04];
+const LOOKS = 20.55;
+const reading = (t: number) => SAID.filter((x) => t >= x - 0.03).length;
+
 /** Her face in front of yours, seen from your seat. */
 const EYE = v(-0.5, 1.02, 0.02);
-const bent = (k: number, roll: number, more: Partial<Her> = {}): Her => ({x: lerp(0.22, 0.115, k), y: lerp(-0.25, -0.43, k), z: -0.94, yaw: -0.7, lean: lerp(0.5, 0.72, k), to: EYE, roll, ...more});
 /** Warm on her smile, cold behind her. */
-const onHer = (s: Stage, from = v(-0.74, 1.4, 0.12)) => {
-  s.spot({from, to: v(-0.17, 1.26, -0.6), color: WARM, power: 5.2, angle: 0.5, soft: 0.9, near: 0.1, radius: 7, bias: 0.045});
+const onHer = (s: Stage, from = v(-0.64, 1.3, 0.14), to = v(-0.2, 1.22, -0.6), power = 4.6) => {
+  s.spot({from, to, color: WARM, power, angle: 0.5, soft: 0.9, near: 0.1, radius: 7, bias: 0.045});
   s.spot({from: v(0.25, 2.05, -2.4), to: v(-0.15, 1.35, -0.6), color: COLD_BLUE, power: 26, angle: 0.4, soft: 0.8, beam: 0.1});
 };
 
+// the first picture is also the last one, so both shots share it
+const BED: Cam = {pos: v(-0.42, 1.12, -1.0), look: v(-0.5, 0.935, 0.02), fov: 44, focus: 0.9, blur: 9, shake: 0.4};
+const bedLight = {
+  key: {from: v(-0.66, 1.62, -0.6), to: v(-0.45, 0.9, -0.1), power: 5.4, angle: 0.72, color: new THREE.Color(WARM)},
+  back: {from: v(-0.2, 1.9, 1.9), to: v(-0.9, 1.2, 0.35), power: 15, angle: 0.62, color: new THREE.Color(COLD_BLUE)},
+  sky: new THREE.Color('#b8b2c0'),
+  ground: new THREE.Color('#40363a'),
+  amb: 1.15,
+  moon: 0.55,
+};
+const dozing: You = {to: v(-0.42, 0.78, -1), roll: 0.13, eyes: {open: 0}};
+const lurking: Him = {lit: 0.17, eyes: {glow: 0.3}};
+
 export const SHOTS: Shot[] = [
   {
-    // There's no flight attendant on this plane.
-    t0: CUT.hook,
+    // Imagine you fall asleep on an overnight flight. When you wake up, the cabin is pitch black.
+    t0: CUT.sleep,
     cam: (t) => {
-      const k = eout(0, 2.4, t, 2);
-      return {pos: v(lerp(-0.17, -0.21, k), 1.16, lerp(-1.64, -1.46, k)), look: v(-0.33, 1.12, 0.05), fov: 50 + 14 * (1 - eout(0, 0.5, t, 3)), focus: 1.6, blur: 9, shake: 0.6};
+      const k = ss(0, 4.4, t);
+      const near = ss(4.3, 8.2, t);
+      return {
+        pos: mix(mix(BED.pos, v(0.34, 1.2, -1.42), k), v(-0.12, 1.15, -0.98), near),
+        look: mix(mix(BED.look, v(-0.8, 0.99, -0.08), k), v(-0.5, 0.99, 0), near),
+        fov: lerp(lerp(BED.fov, 60, k), 46, near),
+        focus: lerp(lerp(BED.focus as number, 1.75, k), 0.95, near),
+        blur: 10,
+        shake: 0.4,
+      };
     },
     set: (t, s) => {
-      const c = night(s, t, {hide: cleared});
-      s.spot({from: v(-0.62, 1.5, -1.25), to: v(-0.3, 1.2, 0), color: WARM, power: 7, angle: 0.62, soft: 0.9, beam: 0.1, near: 0.08, radius: 7, bias: 0.02});
-      s.spot({from: v(0.5, 2.1, 1.9), to: v(-0.15, 1.35, 0), color: COLD_BLUE, power: 26, angle: 0.5, soft: 0.8, radius: 6});
-      const turn = ss(1.35, 2.1, t);
-      you(s, {to: mix(v(-0.35, 1.1, -1.6), v(-0.18, 1.45, -0.35), turn), eyes: {x: 0.1 + 0.35 * turn, open: blink(t, 0.95) * 1.16}});
-      him(s, {lit: 0.16, eyes: {glow: 0.35}});
-      const lip = v(-0.392, 0.92, -0.42);
-      pouring(s, c, t, {lip, tilt: 0.95, to: mix(v(-0.17, 1.16, -1.62), v(-0.4, 1.0, -0.6), turn), roll: lerp(0.06, 0.24, ss(0.2, 1.8, t)), eyes: {open: blink(t, 1.42)}});
-      c.tray.visible = c.napkin.visible = true;
-      c.write(0);
-      const fill = lerp(0.12, 0.45, t / 2.3);
-      c.drink(t, {fill, ring: 1});
-      c.pour(t, lip, fill, 1);
-      c.dust(t, v(-0.4, 1.2, -0.5), v(0.9, 0.9, 0.9));
-      return {exposure: 1.3, vignette: 0.45};
+      // the rows go dark one after the other, from the tail to you
+      const on = (i: number) => 1 - eout(dark + 0.27 * i, dark + 0.27 * i + 0.06, t);
+      const lit = [5.9, 2.9, 1.25, -0.4][[0, 1, 2].filter((i) => t >= dark + 0.27 * i).length];
+      const c = night(s, t, {hide: clearer, cove: 0.8 * on(3), lit, floor: on(3), maps: on(3), sky: lerp(0.12, 1, on(2)), moon: lerp(0.13, bedLight.moon, on(2))});
+      s.ambient(bedLight.sky, bedLight.ground, lerp(0.085, bedLight.amb, 0.35 * on(1) + 0.65 * on(3)));
+      c.lamp(on(3));
+      const {key, back} = bedLight;
+      s.spot({from: key.from, to: key.to, color: WARM, power: key.power * on(3) + 0.03, angle: key.angle, soft: 0.9, beam: 0.16 * on(3), near: 0.08, radius: 7, bias: 0.04});
+      s.spot({from: back.from, to: back.to, color: COLD_BLUE, power: back.power * on(1), angle: back.angle, soft: 0.8});
+      s.point({at: v(-0.85, 1.12, -0.95), color: WARM, power: 0.7 * on(2)});
+      const up = eout(4.52, 4.66, t);
+      const look = snap(t, 0, [5.45, 0.55], [6.05, -0.5], [6.62, 0.12]);
+      const breath = 0.004 * Math.sin(t * 1.9) * (1 - up);
+      you(s, {
+        to: mix(dozing.to!, v(-0.36, 1.03, -1), up).add(v(0, breath * 3, 0)),
+        roll: dozing.roll! * (1 - up),
+        up: breath,
+        eyes: {open: 1.25 * up * blink(t, 5.05), x: look, y: 0.05, size: lerp(0.16, 0.11, eout(6.4, 6.55, t))},
+      });
+      him(s, {...lurking, lit: lurking.lit! * on(1), eyes: {glow: 0.3 * on(2)}});
+      sleeper(s, 2, 'B', 0, {to: v(-0.66, 1.13, -1), roll: 0.26});
+      sleeper(s, 0, 'A', 0, {to: v(-1.05, 1.12, -1), roll: -0.22});
+      return {exposure: 1.3, vignette: lerp(0.62, 0.45, on(3))};
+    },
+  },
+  {
+    // And everyone around you is smiling.
+    t0: CUT.smiles,
+    cam: (t) => {
+      const k = ss(7.6, 11.5, t);
+      return {pos: v(lerp(-0.05, -0.02, k), 1.15, lerp(0.08, -0.16, k)), look: v(0, 1.07, -2), fov: 62, focus: 1.5, blur: 8, shake: 0.7 + 1.2 * hit(flash, t, 0.25)};
+    },
+    set: (t, s) => {
+      const storm = t < flash ? 0 : Math.max(hit(flash, t, 0.1), 0.85 * hit(flash + 0.2, t, 0.16)) + 0.075;
+      const back = ss(10.05, 10.5, t);
+      const c = night(s, t, {nose: true, galley: 0.02 + 0.6 * back + storm, cove: 0.3 * back, floor: 0.12 + 0.9 * back, maps: 0, sky: 0.12 + 3 * storm, moon: 0, amb: 0.055 + 0.2 * back + 0.35 * storm});
+      c.lamp(0);
+      s.spot({from: v(-0.55, 1.62, 0.55), to: v(0.02, 1.08, -1.8), color: '#dbe6ff', power: 26 * storm, angle: 0.5, soft: 0.7, bias: 0.03});
+      s.spot({from: v(0.04, 2.13, NOSE + 0.95), to: v(0, 1.1, -2.6), color: COLD_BLUE, power: 60 * storm + 22 * back, angle: 0.34, soft: 0.9, beam: 0.1});
+      const seats: [number, Letter, number, number, number, number][] = [[4, 'D', -4, 7.72, 0.12, 1.02], [3, 'C', -3, 8.12, 0.14, 0.86], [1, 'D', -2, 8.5, 0.1, 0.68], [2, 'C', -2, 8.85, -0.1, 0.44], [0, 'D', -1, 9.15, -0.16, 0.36]];
+      const to = v(-0.03, 1.15, -0.1);
+      // and then, all at once, their heads tip over
+      const tilt = eout(10.72, 10.84, t);
+      seats.forEach(([i, seat, row, t0, roll, out]) => {
+        const k = eout(t0, t0 + 0.35, t);
+        starer(s, i, seat, row, to, {roll: roll + 0.42 * tilt * (seat === 'C' ? 1 : -1), out, glow: 3 * k * (1 - 0.9 * eout(flash, flash + 0.1, t)), eyes: 0.9 * eout(flash, flash + 0.05, t)});
+      });
+      return {exposure: 1.3, vignette: 0.55};
     },
     exit: 'push',
   },
   {
-    // So who just poured your drink?
-    t0: CUT.pour,
-    cam: (t) => {
-      const k = ss(2.3, 3.6, t);
-      return {pos: v(lerp(-0.2, -0.24, k), lerp(0.86, 0.8, k), lerp(-0.94, -0.82, k)), look: v(-0.4, lerp(0.775, 0.74, k), -0.42), fov: 28, focus: v(-0.4, 0.74, -0.45), blur: 16, shake: 0.5};
+    // Then you notice something in the seat pocket. A safety card.
+    t0: CUT.pocket,
+    cam: (t, s) => {
+      const down = ss(12.05, 13.0, t);
+      const rise = ss(14.2, 15.3, t);
+      const pos = mix(mix(v(-0.5, 1.05, -0.02), v(-0.49, 0.95, -0.3), down), v(-0.49, 1.0, -0.1), rise);
+      const card = cabin(s).card.position;
+      return {pos, look: mix(mix(v(-0.5, 0.96, -0.55), v(-0.471, 0.575, -0.56), down), card.clone().add(v(0, 0.022, 0)), rise), fov: lerp(lerp(50, 52, down), 64, rise), focus: down < 1 ? lerp(0.52, 0.45, down) : card, blur: 10, shake: 0.7};
     },
     set: (t, s) => {
-      const c = night(s, t, {hide: cleared, moon: 0.5, amb: 0.3});
-      s.spot({from: v(-0.75, 1.3, -0.8), to: v(-0.41, 0.72, -0.41), color: WARM, power: 2.6, angle: 0.34, soft: 0.9, near: 0.08, radius: 7, bias: 0.015});
-      s.spot({from: v(0.15, 1.15, 0.35), to: v(-0.4, 0.73, -0.42), color: COLD_BLUE, power: 8, angle: 0.4, soft: 0.8});
-      you(s, {to: v(-0.4, 0.75, -0.42)});
-      const off = ss(2.98, 3.4, t);
-      const lip = mix(v(-0.392, 0.875, -0.42), v(-0.33, 0.95, -0.42), off);
-      const fill = lerp(0.45, 0.95, ss(2.3, 3.2, t));
-      pouring(s, c, t, {lip, tilt: lerp(1.0, 0.45, off), to: v(-0.45, 1, -0.4)});
-      c.tray.visible = c.napkin.visible = true;
-      c.write(0);
-      c.drink(t, {fill, ring: 1 - 0.7 * ss(3.0, 3.6, t)});
-      c.pour(t, lip, fill, 1 - ss(2.95, 3.12, t));
-      return {exposure: 1.3, vignette: 0.5};
+      const c = night(s, t, {moon: 0.16, amb: 0.2, maps: 1, cove: 0.45, down: true});
+      // your reading light comes on by itself
+      const lampOn = t < 11.62 ? 0 : t < 11.7 ? 0.7 : t < 11.78 ? 0.05 : 1;
+      c.lamp(lampOn);
+      s.spot({from: v(-0.62, 1.62, -0.12), to: v(-0.49, 0.56, -0.56), color: WARM, power: 5.4 * lampOn, angle: 0.24, soft: 0.95, beam: 0.3 * lampOn, near: 0.1, radius: 6, bias: 0.02});
+      s.spot({from: v(0.2, 1.3, 0.1), to: v(-0.5, 0.6, -0.55), color: COLD_BLUE, power: 2.2, angle: 0.4, soft: 0.8});
+      c.pocket.visible = true;
+      const down = ss(12.05, 13, t);
+      const rise = ss(14.2, 15.3, t);
+      const out = ss(14.2, 14.85, t);
+      const turn = ss(14.55, 15.35, t);
+      const eye = v(-0.49, 1.0, -0.1);
+      const lean = lerp(0.08, 0.26, out); // the seat leans back toward you, so the card has to as well
+      const d = -0.032 + 0.235 * out;
+      const a = v(-0.468 + 0.003 * n1(t * 12, 3) * ss(13.98, 14.1, t), 0.51 + d * Math.cos(lean), -0.5555 + d * Math.sin(lean));
+      c.card.visible = true;
+      c.card.position.copy(mix(a, v(-0.5, 0.874, -0.42), turn));
+      const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, 0, -0.07));
+      c.card.lookAt(eye);
+      c.card.quaternion.copy(q0.slerp(c.card.quaternion.clone(), turn));
+      c.print(0, false, 0.5 * Math.sin((t - 14.7) * 15) * Math.exp(-Math.max(0, t - 14.7) * 5) * ss(14.6, 14.7, t));
+      const on = (x: number, y: number, z: number) => v(x, y, z).applyQuaternion(c.card.quaternion);
+      const near = eout(13.4, 13.95, t, 2);
+      const behind = ss(14.35, 14.7, t);
+      const grip = on(CARD.w / 2 + 0.032, CARD.h / 2 - 0.05 - 0.15 * behind, -0.024).add(c.card.position).add(v(0.13, -0.05, 0.1).multiplyScalar(1 - near));
+      you(s, {pov: true, x: 0.1 * down, z: lerp(-0.2 * down, -0.07, rise), lean: lerp(lerp(0.05, 0.74, down), 0.16, rise), to: v(-0.5, 0.6, -1), R: {world: true, to: grip.toArray(), dir: on(-1, 0.1, -0.12).toArray(), palm: on(0, 0, 1).toArray(), curl: [lerp(0.2, 1, eout(13.85, 14.0, t)), 0, 0, 0, 0.04], pole: [-1, -0.2, 0.2]}});
+      return {exposure: 1.3, vignette: 0.55};
     },
     enter: 'push',
+  },
+  {
+    // It says: if the flight attendant smiles at you, smile back.
+    t0: CUT.card,
+    cam: (t) => ({pos: v(-0.49, 1.0, -0.1), look: v(-0.4985, 0.902, -0.42), fov: fit(lerp(0.248, 0.226, ss(15.6, 21.2, t)), 0.345), focus: 0.343, blur: 5, shake: 0.55}),
+    set: (t, s) => {
+      const c = night(s, t, {moon: 0.1, amb: 0.2, cove: 0.4});
+      const eye = v(-0.49, 1.0, -0.1);
+      const at = v(-0.5, 0.874, -0.42).add(v(0.0012 * n1(t * 2.3, 1), 0.0014 * n1(t * 2.1, 2), 0));
+      // one blink of the light, and she has turned round
+      const blinked = t > LOOKS - 0.07 && t < LOOKS + 0.03 ? 0.05 : 1;
+      s.spot({from: v(-0.72, 1.5, -0.02), to: at, color: '#ffe0b8', power: 2.7 * blinked, angle: 0.34, soft: 0.95, near: 0.1, radius: 6, bias: 0.01});
+      s.spot({from: v(0.1, 1.25, 0.1), to: at, color: COLD_BLUE, power: 1.1 * blinked, angle: 0.4, soft: 0.8});
+      const flex = 0.7 * Math.sin((t - 15.6) * 14) * Math.exp(-(t - 15.55) * 6) + 0.12 * n1(t * 1.4, 7);
+      c.print(reading(t), t > LOOKS, flex);
+      you(s, {pov: true, lean: 0.1, to: at, ...holding(c, at, eye, 0.02 + 0.012 * n1(t * 1.3, 5))});
+      return {exposure: 1.25, vignette: 0.4, glitch: 0.3 * hit(LOOKS, t, 0.08)};
+    },
     exit: 'whipL',
   },
   {
     // This is your captain.
     t0: CUT.speaker,
-    cam: (t) => speakerCam(ss(3.62, 5.3, t)),
+    cam: (t) => speakerCam(ss(21.2, 24.2, t)),
     set: (t, s) => {
       const c = night(s, t, {amb: 0.5, moon: 0});
       s.spot({from: v(-0.35, 1.25, 0.6), to: v(-1.0, 1.64, -0.12), color: COLD_BLUE, power: 5, angle: 0.6, soft: 0.8});
       s.spot({from: v(-1.25, 1.2, -0.7), to: v(-1.0, 1.64, -0.12), color: WARM, power: 2.2, angle: 0.6, soft: 0.8});
       s.point({at: v(-0.95, 1.6, -0.08), color: '#ff2a18', power: 0.01 * captainTalks(t)});
-      c.speaker(captainTalks(t), hit(CUT.speaker, t, 1.6));
-      return {exposure: 1.3, vignette: 0.55, glitch: 0.25 * hit(4.0, t, 0.12)};
+      c.speaker(captainTalks(t), hit(ding, t, 1.6));
+      return {exposure: 1.3, vignette: 0.55, glitch: 0.25 * hit(at('captain') - 0.05, t, 0.12)};
     },
     enter: 'whipL',
   },
   {
-    // If you're awake, listen.
-    t0: CUT.up,
-    cam: (t) => onYou(lerp(0.34, 0.29, ss(5.25, 7.1, t)), 0.86, {yaw: -0.12, y: 0.42}),
+    // There is no flight attendant on this flight.
+    t0: CUT.far,
+    cam: (t) => ({pos: v(-0.2, 1.16, lerp(-1.34, -1.22, ss(24.15, 27.6, t))), look: v(lerp(-0.275, -0.17, ss(25.1, 27.6, t)), lerp(1.13, 1.2, ss(25.1, 27.6, t)), 0.6), fov: lerp(54, 41, ss(25.1, 27.6, t)), focus: lerp(1.25, 4.6, ss(24.9, 25.9, t)), blur: 11, shake: 0.5}),
     set: (t, s) => {
-      night(s, t, {hide: cleared, moon: 0.5});
-      lamp(s, 1.1, v(-0.48, 0.98, 0), v(-0.75, 1.6, -0.55));
-      s.spot({from: v(0.3, 1.7, 0.9), to: v(-0.5, 1.1, 0.1), color: COLD_BLUE, power: 9, angle: 0.5, soft: 0.8});
-      const k = eout(5.42, 5.75, t);
-      const m = eout(6.35, 6.6, t);
-      you(s, {to: mix(v(-0.42, 0.9, -0.8), v(-0.8, 1.35, -0.6), k), eyes: {x: lerp(0.1, 0.45, k), y: lerp(-0.85, 0.5, k), open: 1.16 * blink(t, 5.38, 6.5), size: lerp(0.15, 0.12, m)}});
-      him(s, {x: -0.6, lit: 0.1, eyes: {glow: 0.45, open: blink(t, 6.1)}});
+      const c = night(s, t, {hide: cleared, moon: 0.4, amb: 0.3});
+      lamp(s, 0.75, v(-0.5, 0.9, -0.1), v(-0.7, 1.6, -0.6));
+      const seen = t < at('none') + 0.04 ? 0 : t < at('none') + 0.13 ? 0.8 : t < at('none') + 0.2 ? 0.1 : 1;
+      s.spot({from: v(0.12, 2.12, 5.6), to: v(0, 1.35, 3.9), color: '#dbe6ff', power: 46 * seen, angle: 0.55, soft: 0.9, beam: 0.22 * seen});
+      s.point({at: v(0.1, 1.75, 3.75), color: '#ffdcc0', power: 0.55 * seen});
+      const k = eout(24.45, 24.7, t);
+      you(s, {to: mix(v(-0.5, 0.9, -0.7), v(-0.95, 1.5, -0.7), k), eyes: {x: -0.35 * k, y: lerp(-0.6, 0.45, k), open: 1.2 * blink(t, 24.42, 26.2), size: 0.13}, ...holding(c, v(-0.5, 0.82, -0.33), v(-0.5, 1.1, 0), 0.05)});
+      c.print(9, true);
+      him(s, {...lurking, x: -0.62, lit: 0.12});
+      if (seen) her(s, {x: 0.0, z: 4.35, yaw: Math.PI, hip: 1.08, lean: 0.1, curve: 1.6, to: v(-0.2, 1.2, 0), roll: 0.34, wide: 0.1, eyes: {glow: 6}});
       return {exposure: 1.3, vignette: 0.5};
     },
   },
   {
-    // One. Don't drink it.
-    t0: CUT.drink,
+    // If you see one, follow these rules.
+    t0: CUT.closer,
+    cam: (t) => ({pos: v(-0.19, 1.17, lerp(-1.16, -1.0, ss(27.5, 31.3, t))), look: v(-0.3, t < NEARER[2] ? 1.27 : 1.17, 0.6), fov: 53, focus: snap(t, 4.2, [NEARER[0], 3.2], [NEARER[1], 2.3], [NEARER[2], 1.35]), blur: 9, shake: 0.6 + 1.4 * hit(NEARER[2], t, 0.2)}),
+    set: (t, s) => {
+      const c = night(s, t, {hide: cleared, moon: 0.35, amb: NEARER.some((x) => Math.abs(t - x) < 0.075) ? 0.05 : 0.3, cove: NEARER.some((x) => Math.abs(t - x) < 0.075) ? 0 : 0.8});
+      const n = NEARER.filter((x) => t >= x).length;
+      const out = NEARER.some((x) => Math.abs(t - x) < 0.075) ? 0 : 1;
+      const z = [4.0, 2.55, 1.5, 0.55][n];
+      s.spot({from: v(0.06, 2.1, z + 1.15), to: v(0, 1.4, z - 0.4), color: '#dbe6ff', power: [30, 22, 18, 13][n] * out, angle: 0.75, soft: 0.9, beam: 0.16 * out, radius: 6, bias: 0.03});
+      s.spot({from: v(-0.62, 1.55, -0.75), to: v(-0.35, 1.15, 0.3), color: WARM, power: (n < 3 ? 3.4 : 5.5) * out, angle: 0.62, soft: 0.9, near: 0.08, radius: 7, bias: 0.03});
+      s.point({at: v(0.12, n < 3 ? 1.7 : 1.35, z - 0.62), color: '#ffdcc0', power: [0.42, 0.3, 0.24, 0.12][n] * out});
+      const slow = ss(30.35, 31.1, t);
+      you(s, {to: v(-0.7, 1.3, -1), eyes: {x: lerp(-0.2, 0.75, slow), y: lerp(0.3, 0.12, slow), open: 1.25 * blink(t, 28.2), size: lerp(0.13, 0.1, slow)}, ...holding(c, v(-0.5, 0.8, -0.33), v(-0.5, 1.1, 0), 0.05)});
+      c.print(9, true);
+      him(s, {...lurking, x: -0.66, lit: 0.1 * out, eyes: {glow: 0.3 * out}});
+      if (n < 3) her(s, {x: 0, z, yaw: Math.PI, hip: 1.08, lean: 0.1, curve: 1.6, to: v(-0.35, 1.1, 0), roll: [0.34, -0.36, 0.42][n], wide: 0.1, eyes: {glow: [6, 4, 2][n]}});
+      else her(s, {face: v(-0.2, 1.34, 0.36), yaw: 2.75, lean: 0.75, curve: 0.5, to: mix(v(-0.5, 1.1, 0), v(-0.42, 1.1, -0.3), 0.4), roll: -0.3, wide: 0.16, L: {world: true, to: [-0.24, 1.17, 0.3], dir: [-0.5, -0.1, -0.9], palm: [0, -1, 0], curl: [0.3, 0.55, 0.6, 0.65, 0.7]}});
+      return {exposure: 1.3, vignette: 0.5};
+    },
+    exit: 'whipR',
+  },
+  {
+    // One. Don't drink what she pours.
+    t0: CUT.pot,
     cam: (t) => {
-      const k = ss(7.1, 9.1, t);
-      return {pos: v(lerp(-0.6, -0.54, k), lerp(0.79, 0.75, k), lerp(0.05, -0.02, k)), look: v(lerp(-0.43, -0.415, k), lerp(0.755, 0.748, k), -0.42), fov: lerp(30, 24, k), focus: v(-0.4, 0.72, -0.4), blur: 16, shake: 0.5};
+      const k = ss(31.3, 35, t);
+      return {pos: v(lerp(-0.42, -0.36, k), lerp(1.24, 1.21, k), lerp(0.06, 0.0, k)), look: v(-0.02, lerp(1.095, 1.12, k) + 0.045 * ss(33.95, 34.8, t), -0.4), fov: lerp(42, 38, k), focus: 0.56, blur: 13, shake: 0.6};
     },
     set: (t, s) => {
-      const c = night(s, t, {moon: 0.3, maps: 1.5, amb: 0.28});
-      s.spot({from: v(-0.72, 1.25, -0.2), to: v(-0.4, 0.71, -0.42), color: WARM, power: 2.4, angle: 0.24, soft: 0.9, near: 0.08, radius: 7, bias: 0.015});
-      s.spot({from: v(0.15, 1.0, -0.34), to: v(-0.4, 0.72, -0.42), color: COLD_BLUE, power: 4.5, angle: 0.34, soft: 0.8});
-      const back = eout(7.85, 8.15, t);
-      you(s, {R: {world: true, to: mix(v(-0.345, 0.735, -0.26), v(-0.24, 0.72, -0.05), back).toArray(), dir: [-0.28, 0.02, -1], palm: [-1, -0.1, 0.25], curl: lerp(0.5, 0.25, back), pole: [1, 0.2, 0.3]}});
-      c.tray.visible = c.napkin.visible = true;
-      c.write(0);
-      c.drink(t, {fill: 0.92, ring: 0.9 * hit(7.9, t, 0.6) + 0.12});
-      return {exposure: 1.35, vignette: 0.55};
+      const c = night(s, t, {nose: true, moon: 0, amb: 0.3});
+      s.spot({from: v(-0.5, 1.75, -0.05), to: v(-0.02, 1.08, -0.4), color: WARM, power: 7, angle: 0.5, soft: 0.9, near: 0.1, radius: 7, bias: 0.02});
+      s.spot({from: v(0.3, 2.05, -2.3), to: v(0, 1.25, -0.6), color: COLD_BLUE, power: 34, angle: 0.4, soft: 0.8, beam: 0.12});
+      c.cart.visible = true;
+      c.cart.position.set(0.03, 0, -0.5);
+      const lift = ss(33.95, 34.8, t);
+      const lip = v(0.075, 1.178 + 0.06 * lift, -0.36);
+      const hand = tip(c, lip, 1.75, 0.22 * lift, -1);
+      // the fingers close round it, one after the other
+      const reachIn = eout(31.55, 32.15, t, 2);
+      const shut = [33.55, 32.5, 32.75, 33.0, 33.25].map((x) => eout(x, x + 0.16, t));
+      const grip = (hand.curl as number[]).map((x, i) => lerp(0.12, x, shut[i]));
+      const from = v(...hand.to).add(v(-0.03, 0.16, -0.14).multiplyScalar(1 - reachIn));
+      her(s, {x: 0.03, z: -1.22, yaw: 0, hip: 1.08, lean: 0.35, to: v(-0.45, 1.1, 0), wide: 0.2, R: {...hand, to: from.toArray(), curl: grip, pole: [-0.8, 0.5, -0.4]}, L: {world: true, to: [0.15, 1.05, -0.86], dir: [0, -0.1, 1], palm: [0, -1, 0], curl: 0.9}});
+      c.pour(t, lip, 0, 0);
+      return {exposure: 1.3, vignette: 0.55};
     },
     enter: 'whipR',
+    exit: 'whipL',
   },
   {
     // Two. Don't call for her.
     t0: CUT.button,
-    cam: (t) => buttonCam(ss(9.1, 11.2, t)),
+    cam: (t) => buttonCam(ss(35, 37.9, t)),
     set: (t, s) => {
       const c = night(s, t, {moon: 0, amb: 0.45});
       s.spot({from: v(-0.35, 1.25, 0.5), to: v(-0.88, 1.64, -0.1), color: COLD_BLUE, power: 4, angle: 0.6, soft: 0.8, shadow: false});
       s.spot({from: v(-1.25, 1.15, 0.2), to: v(-0.86, 1.6, -0.1), color: WARM, power: 2.6, angle: 0.6, soft: 0.8, shadow: false});
       c.speaker(captainTalks(t));
       // you reach, and think again
-      const near = eout(9.1, 9.6, t);
-      const away = eout(10.2, 10.5, t);
+      const near = eout(35.1, 35.75, t);
+      const away = eout(36.6, 36.95, t);
       const shy = near * (1 - away);
       const finger = BUTTON.clone().add(v(lerp(0.13, 0.016, near) + 0.075 * away + 0.0012 * n1(t * 9, 5) * shy, lerp(-0.07, -0.0125, near) - 0.045 * away + 0.0012 * n1(t * 9, 6) * shy, lerp(-0.03, 0.002, near) - 0.02 * away));
       you(s, {up: 0.5, L: {...point(KID, 1, finger, v(-0.75, 0.5, 0.28), v(-0.35, 0.72, -0.6), [0.9, 0.06 + 0.5 * away, lerp(1.45, 1, away), 1.55, 1.6]), pole: [-1, -0.5, 0]}});
       return {exposure: 1.12, vignette: 0.55, ao: 0.3};
     },
+    enter: 'whipL',
     exit: 'whipL',
   },
   {
-    // Three. If she smiles...
-    t0: CUT.aisle,
-    cam: (t) => ({pos: v(0.0, 1.38, lerp(0.35, -0.25, ss(11.25, 13.5, t))), look: v(0.0, 1.62, -3), fov: 34, focus: v(0, 1.5, -2.6), blur: 12, shake: 0.7}),
+    // Three.
+    t0: CUT.tall,
+    cam: (t) => ({pos: v(0.03, 0.82, lerp(-0.32, -0.42, ss(37.9, 39.2, t))), look: v(0, 1.72, -2.2), fov: 58, focus: 1.95, blur: 9, shake: 0.6}),
     set: (t, s) => {
-      night(s, t, {nose: true, moon: 0});
-      s.spot({from: v(0.75, 1.62, -2.05), to: v(0.05, 1.5, -2.65), color: WARM, power: 9, angle: 0.65, soft: 0.9, beam: 0.3});
-      s.spot({from: v(0.04, 2.13, NOSE + 0.95), to: v(0, 1.3, -2.6), color: COLD_BLUE, power: 66, angle: 0.32, soft: 0.9, beam: 0.14});
-      const k = ss(12.0, 13.2, t);
-      her(s, {x: lerp(-0.18, 0.02, ss(11.3, 12.4, t)), z: -2.65, yaw: 2.0, lean: lerp(0.5, 0.1, ss(11.3, 12.4, t)), to: mix(v(1.0, 1.1, -2.4), v(0, 1.38, 0), k), roll: 0.12 * ss(12.6, 13.4, t), L: {to: [0.2, 0.95, 0.2]}, R: {to: [-0.2, 0.95, 0.2]}});
-      cabin(s).dust(t, v(0.2, 1.4, -2.3), v(0.9, 0.9, 1.2));
+      const c = night(s, t, {nose: true, moon: 0});
+      s.spot({from: v(-0.5, 1.7, -0.5), to: v(0, 1.6, -2.2), color: WARM, power: 17, angle: 0.5, soft: 0.9});
+      s.spot({from: v(0.04, 2.13, NOSE + 0.95), to: v(0, 1.3, -2.4), color: COLD_BLUE, power: 70, angle: 0.32, soft: 0.9, beam: 0.16});
+      standing(s, t);
+      c.dust(t, v(0.1, 1.4, -1.8), v(0.9, 0.9, 1.2));
       return {exposure: 1.3, vignette: 0.55};
     },
     enter: 'whipL',
     exit: 'push',
   },
   {
-    // ...smile back.
-    t0: CUT.grin,
+    // Never smile back.
+    t0: CUT.never,
     cam: (t, s) => {
-      const k = ss(13.5, 15.5, t);
-      const c = s.inFront(crew(s).her, lerp(0.86, 0.6, k), lerp(-0.25, -0.08, k), -0.04);
-      return {...c, look: c.look.add(v(0, lerp(-0.1, -0.08, k), 0)), fov: 40, blur: 14, shake: 0.4};
+      const k = ss(39.15, 42.4, t);
+      const c = s.inFront(crew(s).her, lerp(0.74, 0.56, k), lerp(-0.12, 0.06, k), -0.05);
+      return {...c, look: c.look.add(v(0, lerp(-0.075, -0.06, k), 0)), fov: 42, blur: 12, shake: 0.45};
     },
     set: (t, s) => {
       night(s, t, {nose: true, moon: 0});
-      s.spot({from: v(0.62, 1.62, -1.9), to: v(0.0, 1.62, -2.6), color: WARM, power: 7, angle: 0.65, soft: 0.9, beam: 0.2});
-      s.spot({from: v(-0.45, 2.1, -4.2), to: v(0, 1.6, -2.6), color: COLD_BLUE, power: 34, angle: 0.4, soft: 0.8});
-      her(s, {x: 0.02, z: -2.65, yaw: 2.0, lean: 0.1, to: v(0, 1.38, 0), roll: lerp(0.12, -0.26, ss(13.9, 15.1, t)), eyes: {open: blink(t, 14.0)}});
+      s.spot({from: v(-0.33, 1.76, -1.12), to: v(0.0, 1.72, -2.2), color: WARM, power: 6.6, angle: 0.65, soft: 0.9, beam: 0.12});
+      s.spot({from: v(0.45, 2.08, -3.4), to: v(0, 1.7, -2.2), color: COLD_BLUE, power: 14, angle: 0.45, soft: 0.8});
+      standing(s, t);
       return {exposure: 1.3, vignette: 0.55};
     },
     enter: 'push',
+    exit: 'whipR',
+  },
+  {
+    // Then someone pours you a drink.
+    t0: CUT.pour,
+    cam: (t) => {
+      const k = ss(42.4, 45.6, t);
+      return {pos: v(lerp(-0.13, -0.2, k), 1.17, lerp(-1.62, -1.44, k)), look: v(-0.3, 1.13, 0.05), fov: 54, focus: 1.5, blur: 9, shake: 0.6};
+    },
+    set: (t, s) => {
+      const c = night(s, t, {hide: cleared});
+      s.spot({from: v(-0.62, 1.5, -1.25), to: v(-0.3, 1.2, 0), color: WARM, power: 7, angle: 0.62, soft: 0.9, beam: 0.1, near: 0.08, radius: 7, bias: 0.02});
+      s.spot({from: v(0.5, 2.1, 1.9), to: v(-0.15, 1.35, 0), color: COLD_BLUE, power: 26, angle: 0.5, soft: 0.8, radius: 6});
+      const up = eout(44.35, 44.7, t);
+      you(s, {to: mix(v(-0.4, 0.75, -0.5), v(-0.14, 1.4, -0.3), up), eyes: {x: lerp(0.1, 0.45, up), y: lerp(-0.5, 0.2, up), open: blink(t, 43.3) * 1.2, size: lerp(0.15, 0.11, up)}});
+      him(s, {lit: 0.16, eyes: {glow: 0.35}});
+      // she does not look at the cup
+      const start = 43.0;
+      const lip = v(-0.392, 0.92, -0.42);
+      pouring(s, c, {lip, tilt: lerp(0.35, 0.95, eout(start - 0.35, start, t)), to: v(-0.5, 1.02, 0), roll: snap(t, 0.08, [43.75, 0.2], [44.3, 0.36]), wide: 0.4});
+      c.tray.visible = c.napkin.visible = true;
+      c.write(0);
+      const fill = clamp((t - start) / 2.6) * 0.92;
+      c.drink(t, {fill, ring: t > start ? 1 : 0});
+      c.pour(t, lip, fill, eout(start, start + 0.12, t));
+      c.dust(t, v(-0.4, 1.2, -0.5), v(0.9, 0.9, 0.9));
+      return {exposure: 1.3, vignette: 0.45};
+    },
+    enter: 'whipR',
     exit: 'whipR',
   },
   {
@@ -423,7 +632,7 @@ export const SHOTS: Shot[] = [
     t0: CUT.cups,
     cam: (t) => {
       // one tray, then the next: a cut hidden in the move, because sliding past the seat between them flickers
-      const z = -1.99 + (t < 16.24 ? 0.16 * ein(16.0, 16.24, t, 3) : PITCH - 0.16 * (1 - eout(16.24, 16.6, t, 3))) + 0.05 * (t - 16.2);
+      const z = -1.99 + (t < 46.6 ? 0.16 * ein(46.36, 46.6, t, 3) : PITCH - 0.16 * (1 - eout(46.6, 46.96, t, 3))) + 0.04 * (t - 46.5);
       return {pos: v(-0.02, 1.3, z - 0.06), look: v(0.6, 0.67, z + 0.02), fov: 34, focus: v(0.52, 0.69, z), blur: 12, shake: 0.7};
     },
     set: (t, s) => {
@@ -439,58 +648,69 @@ export const SHOTS: Shot[] = [
       return {exposure: 1.3, vignette: 0.5};
     },
     enter: 'whipR',
-  },
-  {
-    // Now they're all smiling.
-    t0: CUT.faces,
-    cam: (t) => {
-      const k = 0.52 * ss(16.8, 17.75, t) + 0.48 * ss(17.7, 18.5, t);
-      const z = lerp(-2.95, -1.6, k);
-      return {pos: v(lerp(-0.1, 0.02, k), 1.2, z), look: v(lerp(0.5, 0.52, k), 1.1, z + lerp(0.95, 0.86, k)), fov: 36, focus: lerp(1.05, 0.82, k), blur: 12, shake: 0.7};
-    },
-    set: (t, s) => {
-      night(s, t, {moon: 0.3});
-      s.spot({from: v(-0.2, 1.9, -3.0), to: v(0.6, 1.1, -1.4), color: COLD_BLUE, power: 18, angle: 0.7, soft: 0.8});
-      s.spot({from: v(-0.1, 1.55, -2.55), to: v(0.6, 1.1, -1.2), color: WARM, power: 7, angle: 0.8, soft: 0.9});
-      const wake = eout(18.3, 18.42, t);
-      sleeper(s, 0, 'D', -2, {roll: 0.22, to: v(0.4, 0.95, -3)});
-      sleeper(s, 1, 'E', -2, {roll: -0.2, to: v(0.7, 0.95, -3)});
-      sleeper(s, 2, 'D', -1, {to: v(0.35, 0.95, -2.2), roll: 0.16, eyes: {open: 1.12 * wake, size: 0.13, x: -0.35 * wake}});
-      sleeper(s, 4, 'E', -1, {roll: -0.25, to: v(0.75, 0.9, -2.2)});
-      sleeper(s, 3, 'F', -1, {roll: 0.2});
-      return {exposure: 1.3, vignette: 0.5};
-    },
     exit: 'whipL',
   },
   {
     // And now she's smiling at YOU.
     t0: CUT.you,
-    cam: (t, s) => {
-      crew(s).her.group.updateMatrixWorld(true);
-      const h = crew(s).her.headWorld();
-      return {pos: EYE, look: h.clone().add(v(0, -0.095, 0)), fov: lerp(58, 47, ss(19.1, 21.85, t)), focus: h.distanceTo(EYE) - 0.13, blur: 12, shake: 0.7};
-    },
+    cam: (t) => ({pos: EYE, look: v(-0.24, 1.2, -0.7).lerp(v(-0.33, 1.065, -0.6), eout(49.9, 50.1, t)), fov: lerp(60, 52, ss(47.65, 51, t)), focus: snap(t, 0.8, [48.05, 0.66], [48.72, 0.56], [49.9, 0.42]), blur: 11, shake: 0.7 + 1.6 * hit(49.9, t, 0.2)}),
     set: (t, s) => {
       const c = night(s, t, {moon: 0, nose: true});
       onHer(s);
-      const k = eout(19.1, 19.75, t);
-      const m = ss(20.0, 21.8, t);
-      her(s, bent(k + 0.12 * m, lerp(0, -0.36, ss(20.5, 21.5, t)), {eyes: {open: blink(t, 20.35), size: lerp(0.13, 0.1, m)}}));
+      // she comes down to you in three jerks
+      const face = snapTo(t, v(-0.06, 1.86, -0.86), [48.05, v(-0.14, 1.44, -0.78)], [48.72, v(-0.22, 1.25, -0.68)], [49.9, v(-0.32, 1.15, -0.5)]);
+      her(s, {face, yaw: -0.62, lean: snap(t, 0.25, [48.05, 0.5], [48.72, 0.68], [49.9, 0.8]), to: EYE, roll: snap(t, 0, [48.72, -0.22], [49.9, -0.46]), wide: 0.42 + 0.22 * eout(49.95, 50.5, t), eyes: {size: 0.11}});
       c.dust(t, v(-0.35, 1.2, -0.35), v(0.5, 0.5, 0.5));
       return {exposure: 1.3, vignette: 0.55};
     },
     enter: 'whipL',
   },
   {
-    // So smile back. But you don't have a mouth.
+    // The card says: smile back.
+    t0: CUT.held,
+    cam: (t) => ({pos: EYE, look: v(-0.352, lerp(1.128, 1.062, eout(52.65, 53.0, t)), -0.5), fov: lerp(72, 60, eout(52.75, 53.5, t)), focus: lerp(0.36, 0.5, eout(52.72, 53.0, t)), blur: 9, shake: 0.7}),
+    set: (t, s) => {
+      const c = night(s, t, {moon: 0, nose: true});
+      s.spot({from: v(-0.64, 1.3, 0.14), to: v(-0.4, 1.1, -0.5), color: WARM, power: lerp(2, 4.4, eout(52.6, 53, t)), angle: 0.5, soft: 0.9, near: 0.1, radius: 7, bias: 0.045});
+      s.spot({from: v(0.25, 2.05, -2.4), to: v(-0.35, 1.2, -0.65), color: COLD_BLUE, power: 26, angle: 0.4, soft: 0.8, beam: 0.1});
+      const low = eout(52.62, 52.98, t);
+      const hands = holding(c, mix(v(-0.391, 1.1, -0.313), v(-0.43, 0.8, -0.27), low), EYE, lerp(0.03, -0.12, low));
+      c.print(9, true, 0.15);
+      you(s, {pov: true, to: v(-0.5, 1.05, -1), ...hands});
+      her(s, {...LEANING, face: v(-0.33, 1.15, -0.48), roll: -0.46, wide: 0.68, eyes: {size: 0.1}});
+      return {exposure: 1.3, vignette: 0.5};
+    },
+    enter: 'push',
+    exit: 'whipL',
+  },
+  {
+    // The captain says: never.
+    t0: CUT.no,
+    cam: (t) => speakerCam(0.5 + 1.0 * ss(53.6, 56, t), 0.1 - 0.05 * ss(53.6, 56, t), 0.02),
+    set: (t, s) => {
+      const c = night(s, t, {amb: 0.3, moon: 0});
+      const never = until('capsays') - 0.75;
+      s.spot({from: v(-0.35, 1.25, 0.6), to: v(-1.0, 1.64, -0.12), color: COLD_BLUE, power: 3, angle: 0.6, soft: 0.8});
+      s.spot({from: v(-1.25, 1.2, -0.7), to: v(-1.0, 1.64, -0.12), color: '#ff7a50', power: 1.6 + 2.4 * hit(never, t, 0.5), angle: 0.6, soft: 0.8});
+      const crackle = 0.35 + 0.65 * Math.abs(n1(t * 13, 9)) * ss(54, 54.4, t);
+      s.point({at: v(-0.95, 1.6, -0.08), color: '#ff2a18', power: 0.014 * crackle});
+      c.speaker(crackle, 0);
+      c.sign.visible = false;
+      return {exposure: 1.3, vignette: 0.6, glitch: 0.4 * hit(never, t, 0.12)};
+    },
+    enter: 'whipL',
+  },
+  {
+    // But you can't smile. You don't have a mouth.
     t0: CUT.blank,
-    cam: (t) => onYou(lerp(0.36, 0.27, ss(21.85, 24.7, t)), 0.78, {yaw: lerp(0.16, 0.02, ss(21.85, 24.7, t)), y: 0.43}),
+    cam: (t) => onYou(lerp(0.36, 0.27, ss(56, 59.6, t)), 0.78, {yaw: lerp(0.16, 0.02, ss(56, 59.6, t)), y: 0.43}),
     set: (t, s) => {
       night(s, t, {hide: cleared, moon: 0.4});
       s.spot({from: v(-0.7, 1.55, -0.62), to: v(-0.48, 0.98, 0), color: WARM, power: 6, angle: 0.72, soft: 0.9, beam: 0.18, near: 0.3, radius: 5, bias: 0.09});
       s.spot({from: v(0.3, 1.7, 0.9), to: v(-0.5, 1.1, 0.1), color: COLD_BLUE, power: 9, angle: 0.5, soft: 0.8});
-      const k = eout(22.75, 23.25, t);
-      const feel = 0.03 * Math.sin((t - 23.3) * 5.2) * ss(23.3, 23.6, t);
+      s.point({at: v(-0.42, 0.72, -0.6), color: WARM, power: 0.16});
+      const k = eout(57.55, 58.1, t);
+      const feel = 0.03 * Math.sin((t - 58.15) * 5.2) * ss(58.15, 58.45, t);
       const touch = (side: number): Hand => ({
         world: true,
         to: [lerp(-0.5 + side * 0.24, -0.492 + side * 0.092 + feel, k), lerp(0.7, 0.888, k), lerp(-0.12, -0.122, k)],
@@ -500,8 +720,8 @@ export const SHOTS: Shot[] = [
         spread: 0.04,
         pole: [-side, -0.6, -0.4],
       });
-      you(s, {to: v(-0.3, 1.12, -0.9), L: touch(-1), R: touch(1), eyes: {x: 0.22, y: lerp(0.1, -0.2, ss(23.4, 23.7, t)), open: 1.2 * blink(t, 22.4, 24.1), size: lerp(0.15, 0.11, k)}});
-      him(s, {x: -0.34, lit: 0.1, eyes: {glow: 0.5, open: blink(t, 23.0)}});
+      you(s, {to: v(-0.3, 1.12, -0.9), L: touch(-1), R: touch(1), eyes: {x: 0.22, y: lerp(0.1, -0.2, ss(58.2, 58.5, t)), open: 1.2 * blink(t, 56.7, 58.9), size: lerp(0.15, 0.11, k)}});
+      him(s, {x: -0.34, lit: 0.1, eyes: {glow: 0.5, open: blink(t, 57.6)}});
       return {exposure: 1.3, vignette: 0.5, ao: 0.4};
     },
   },
@@ -510,13 +730,13 @@ export const SHOTS: Shot[] = [
     t0: CUT.close,
     cam: (t, s) => {
       const {head} = crew(s).her;
-      const k = ss(24.7, 26.2, t);
-      return {pos: head.localToWorld(v(lerp(0.2, 0.1, k), lerp(-0.02, -0.08, k), lerp(0.78, 0.56, k))), look: head.localToWorld(v(0, lerp(-0.075, -0.135, k), 0.12)), fov: 38, focus: lerp(0.66, 0.43, k), blur: 14, shake: 0.6};
+      const k = ss(59.6, 61.2, t);
+      return {pos: head.localToWorld(v(lerp(0.22, 0.12, k), lerp(-0.02, -0.06, k), lerp(0.74, 0.52, k))), look: head.localToWorld(v(0, lerp(-0.07, -0.118, k), 0.12)), fov: 38, focus: lerp(0.62, 0.4, k), blur: 14, shake: 0.6};
     },
     set: (t, s) => {
       night(s, t, {moon: 0, nose: true});
-      onHer(s);
-      her(s, bent(1.12, lerp(-0.36, -0.1, ss(24.7, 25.7, t)), {eyes: {size: 0.1, open: blink(t, 25.6)}}));
+      onHer(s, v(-0.7, 1.02, 0.1), v(-0.32, 1.1, -0.5), 3.5);
+      her(s, {...LEANING, roll: snap(t, -0.46, [60.35, -0.12]), wide: 0.68, eyes: {size: 0.1}});
       return {exposure: 1.3, vignette: 0.5};
     },
   },
@@ -525,26 +745,23 @@ export const SHOTS: Shot[] = [
     t0: CUT.wax,
     cam: (t, s) => {
       const {head} = crew(s).her;
-      const k = ss(26.2, 28.2, t);
-      return {pos: head.localToWorld(v(lerp(0.0, 0.11, k), -0.11, lerp(0.52, 0.45, k))), look: head.localToWorld(v(lerp(0.0, 0.045, k), lerp(-0.128, -0.118, k), 0.11)), fov: 34, focus: head.localToWorld(v(0.01, -0.11, 0.13)), blur: 16, shake: 0.4};
+      const k = ss(61.2, 63.35, t);
+      return {pos: head.localToWorld(v(lerp(0.02, 0.13, k), -0.1, lerp(0.52, 0.45, k))), look: head.localToWorld(v(lerp(0.0, 0.05, k), lerp(-0.118, -0.105, k), 0.11)), fov: 35, focus: head.localToWorld(v(0.01, -0.1, 0.13)), blur: 16, shake: 0.4};
     },
     set: (t, s) => {
       night(s, t, {moon: 0, nose: true});
-      onHer(s, v(-0.36, 1.5, 0.12));
+      onHer(s, v(-0.66, 1.0, 0.12), v(-0.32, 1.08, -0.5), 3);
       const w = crew(s);
-      const base = bent(1.12, -0.1, {eyes: {size: 0.1}});
+      const base: Her = {...LEANING, roll: -0.12, wide: 0.68, eyes: {size: 0.1}};
       her(s, base);
       // one finger up, then across
-      const rise = eout(26.22, 26.5, t);
-      const drag = ss(26.95, 27.75, t);
-      const off = ein(27.75, 28.15, t);
-      const [hx, hy, hz] = w.her.b.head;
-      const a = lerp(-0.02, 0.74, drag);
-      const y = lerp(-0.5, -0.38, drag);
-      const spot = v(Math.sin(a) * Math.sqrt(1 - y * y) * hx, y * hy, Math.cos(a) * Math.sqrt(1 - y * y) * hz);
-      const out = spot.clone().normalize();
+      const rise = eout(61.24, 61.55, t);
+      const drag = ss(61.95, 62.85, t);
+      const off = ein(62.9, 63.3, t);
+      const spot = (lift: number) => skinAt(w.her.b.head, lerp(-0.02, 0.84, drag), lerp(-0.66, -0.5, drag), lift);
+      const out = spot(0.2).sub(spot(0)).normalize();
       const q = w.her.head.getWorldQuaternion(new THREE.Quaternion());
-      const pad = w.her.head.localToWorld(spot.clone().addScaledVector(out, 0.011 + 0.02 * (1 - rise) + 0.1 * off).add(v(0.08 * off, 0.03 - 0.17 * (1 - rise), 0)));
+      const pad = w.her.head.localToWorld(spot(0).addScaledVector(out, 0.011 + 0.02 * (1 - rise) + 0.1 * off).add(v(0.08 * off, 0.03 - 0.17 * (1 - rise), 0)));
       her(s, {...base, smear: drag, R: {...point(HER, -1, pad, v(lerp(0.02, 0.5, drag), 1, 0.1).applyQuaternion(q), out.multiplyScalar(-1).applyQuaternion(q)), pole: [-1, -1, 0]}});
       return {exposure: 1.3, vignette: 0.5};
     },
@@ -553,13 +770,13 @@ export const SHOTS: Shot[] = [
   {
     // She's leaving.
     t0: CUT.leave,
-    cam: (t) => ({pos: v(-0.17, 1.13, 0.1), look: v(0.0, 1.38, -2), fov: lerp(48, 43, ss(28.25, 30.1, t)), focus: lerp(1.3, 2.0, ss(28.3, 29.9, t)), blur: 12, shake: 1}),
+    cam: (t) => ({pos: v(-0.17, 1.13, 0.1), look: v(0.0, 1.6, -2), fov: lerp(50, 45, ss(63.35, 65.2, t)), focus: lerp(1.3, 2.0, ss(63.4, 65, t)), blur: 12, shake: 1}),
     set: (t, s) => {
       const c = night(s, t, {nose: true, moon: 0});
       const {pose, z} = pushing(c, t);
       s.spot({from: v(-0.35, 1.9, 0.6), to: v(0, 1.2, z), color: WARM, power: 11, angle: 0.5, soft: 0.9});
       s.spot({from: v(0.04, 2.13, NOSE + 0.95), to: v(0, 1.2, z), color: COLD_BLUE, power: 66, angle: 0.32, soft: 0.9, beam: 0.14});
-      her(s, {...pose, head: [0, 0.05, 0.05 * Math.sin(t * 5)], smear: 1});
+      her(s, {...pose, head: [0, 0.32, 0.22 + 0.06 * Math.sin(t * 4.4)], smear: 1, wide: 0.7});
       return {exposure: 1.3, vignette: 0.5};
     },
     enter: 'whipR',
@@ -568,32 +785,33 @@ export const SHOTS: Shot[] = [
     // Then your call light turns on.
     t0: CUT.light,
     cam: (t) => {
-      const c = buttonCam(1 - 0.8 * eout(30.1, 32.0, t, 2));
+      const c = buttonCam(1 - 0.8 * eout(light + 0.1, 67.3, t, 2));
       return {...c, fov: 34, shake: 0.6};
     },
     set: (t, s) => {
       const c = night(s, t, {moon: 0, amb: 0.16});
+      const k = t < light ? 0 : 1;
       s.spot({from: v(-0.35, 1.25, 0.5), to: v(-0.88, 1.64, -0.1), color: COLD_BLUE, power: 1.1, angle: 0.6, soft: 0.8});
-      s.point({at: v(BUTTON.x, 1.605, BUTTON.z), color: '#ff2414', power: 0.07});
-      c.call(1 + 0.6 * hit(30.1, t, 0.1));
-      c.key.position.y = 1.643;
+      s.point({at: v(BUTTON.x, 1.605, BUTTON.z), color: '#ff2414', power: 0.07 * k});
+      c.call(k * (1 + 0.6 * hit(light, t, 0.1)));
+      c.key.position.y = lerp(1.6395, 1.643, k);
       return {exposure: 1.3, vignette: 0.6};
     },
   },
   {
     // You didn't touch it.
     t0: CUT.touch,
-    cam: (t) => ({pos: v(-0.52, 1.2, lerp(-1.42, -1.3, ss(32, 33.5, t))), look: v(-0.6, 1.12, 0.1), fov: 48, focus: 1.35, blur: 9, shake: 0.7}),
+    cam: (t) => ({pos: v(-0.52, 1.2, lerp(-1.42, -1.28, ss(67.3, 69.2, t))), look: v(-0.6, 1.12, 0.1), fov: 48, focus: 1.35, blur: 9, shake: 0.7}),
     set: (t, s) => {
       const c = night(s, t, {hide: cleared, moon: 0.3, amb: 0.24});
       s.spot({from: v(BUTTON.x + 0.05, 1.6, -0.5), to: v(-0.5, 0.95, 0.05), color: '#ff3020', power: 5, angle: 0.75, soft: 0.8, beam: 0.25, near: 0.05});
       s.spot({from: v(0.3, 1.5, 0.75), to: v(-0.5, 0.95, 0.1), color: COLD_BLUE, power: 4, angle: 0.4, soft: 0.8});
       s.point({at: v(BUTTON.x, 1.58, BUTTON.z), color: '#ff2414', power: 0.11});
       c.call(1);
-      const k = eout(32.35, 32.65, t);
-      you(s, {to: mix(v(-0.3, 1.0, -1.4), v(-0.78, 1.4, -0.6), k), eyes: {x: 0.35 * k, y: 0.3 * k, open: 1.2 * blink(t, 32.3)}});
+      const k = eout(67.7, 68.0, t);
+      you(s, {to: mix(v(-0.3, 1.0, -1.4), v(-0.78, 1.4, -0.6), k), eyes: {x: 0.35 * k, y: 0.3 * k, open: 1.2 * blink(t, 67.65)}});
       // whose finger that is, nobody says
-      const gone = ein(32.75, 33.45, t, 2);
+      const gone = ein(68.2, 69.05, t, 2);
       const tipAt = mix(BUTTON.clone().add(v(0, -0.025, 0.01)), v(-0.74, 1.36, 0.75), gone);
       const dir = v(-0.1, lerp(0.5, 0.2, gone), -1).normalize();
       him(s, {lit: 0.05, hands: 1.1, lean: 0.4, eyes: {glow: 0}, L: {world: true, to: tipAt.addScaledVector(dir, -0.2).toArray(), dir: dir.toArray(), palm: [0, 1, 0.4], curl: [0.4, 0.05, 0.5, 0.6, 0.7], pole: [1, 0.5, 0]}});
@@ -604,7 +822,7 @@ export const SHOTS: Shot[] = [
   {
     // She stops.
     t0: CUT.stop,
-    cam: (t) => ({pos: v(0.12, 0.085 + 0.004 * jolt(t, steps, 0.05), HALT + lerp(1.05, 0.85, ss(33.5, 36, t))), look: v(0.0, 0.075, HALT - 0.3), fov: 32, focus: v(0, 0.1, HALT), blur: 14, shake: 0.4}),
+    cam: (t) => ({pos: v(0.12, 0.085 + 0.004 * jolt(t, steps, 0.05), HALT + lerp(1.05, 0.85, ss(69.2, 71.6, t))), look: v(0.0, 0.075, HALT - 0.3), fov: 32, focus: v(0, 0.1, HALT), blur: 14, shake: 0.4}),
     set: (t, s) => {
       const c = night(s, t, {nose: true, moon: 0, floor: 1.3});
       const {pose, z} = pushing(c, t);
@@ -618,15 +836,15 @@ export const SHOTS: Shot[] = [
   {
     // Only her head turns.
     t0: CUT.turn,
-    cam: (t) => ({pos: v(0, 1.62, HALT + lerp(1.55, 0.98, ss(36, 39.3, t))), look: v(0, lerp(1.62, 1.74, ss(36, 39.3, t)), HALT), fov: 36, focus: v(0, 1.8, HALT + 0.15), blur: 12, shake: 0.35}),
+    cam: (t) => ({pos: v(0, 1.6, HALT + lerp(1.75, 0.98, ss(71.4, 76.3, t))), look: v(0, lerp(1.67, 1.83, ss(71.4, 76.3, t)), HALT), fov: 38, focus: v(0, 1.8, HALT + 0.15), blur: 12, shake: 0.35}),
     set: (t, s) => {
       const c = night(s, t, {nose: true, moon: 0, amb: 0.34});
       const {pose, z} = pushing(c, t);
       s.spot({from: v(-0.45, 2.02, z + 1.4), to: v(0, 1.7, z), color: '#ff6450', power: 7, angle: 0.5, soft: 0.9});
       s.spot({from: v(0.15, 2.1, NOSE + 1.2), to: v(0, 1.5, z), color: COLD_BLUE, power: 60, angle: 0.3, soft: 0.8, beam: 0.16});
       const u = (t - TURN) / (TURNED - TURN);
-      const k = 0.24 * eout(0, 0.12, u) + 0.36 * eout(0.36, 0.52, u) + 0.4 * eout(0.76, 1, u, 4);
-      her(s, {...pose, head: [Math.PI * k, 0.04, -0.2 * eout(0.8, 1.1, u)], smear: 1, eyes: {size: lerp(0.13, 0.1, k), open: 1.1}});
+      const k = 0.24 * eout(0, 0.1, u) + 0.36 * eout(0.38, 0.5, u) + 0.4 * eout(0.8, 0.95, u, 4);
+      her(s, {...pose, head: [Math.PI * k, lerp(0.16, 0.05, k), lerp(0.12, -0.42, eout(0.85, 1.0, u))], smear: 1, wide: 0.8, eyes: {size: lerp(0.13, 0.09, k)}});
       return {exposure: 1.3, vignette: 0.55};
     },
   },
@@ -634,8 +852,8 @@ export const SHOTS: Shot[] = [
     // She's going to draw you a smile.
     t0: CUT.near,
     cam: (t) => {
-      const k = ss(39.3, 42.2, t);
-      return {pos: v(lerp(-0.3, -0.33, k), 1.16, lerp(-1.28, -1.1, k)), look: v(-0.35, 1.02, 0), fov: 47, focus: lerp(1.25, 1.08, k), blur: 10, shake: 0.7, roll: 0.04};
+      const k = ss(76.2, 79.1, t);
+      return {pos: v(lerp(-0.26, -0.3, k), 1.17, lerp(-1.32, -1.14, k)), look: v(-0.33, 1.06, 0), fov: 50, focus: lerp(1.25, 1.08, k), blur: 10, shake: 0.7, roll: 0.04};
     },
     set: (t, s) => {
       const c = night(s, t, {hide: cleared, moon: 0.45, amb: 0.34});
@@ -643,13 +861,13 @@ export const SHOTS: Shot[] = [
       s.spot({from: v(0.5, 1.9, 1.5), to: v(-0.2, 1.2, 0.1), color: COLD_BLUE, power: 22, angle: 0.5, soft: 0.8});
       s.point({at: v(-0.1, 1.2, -1.1), color: '#ffd0a0', power: 0.35});
       c.call(1);
-      you(s, {side: 0.17, to: v(0.0, 1.2, -0.5), eyes: {x: -0.5, y: 0.1, open: 1.25 * blink(t, 40.6), size: 0.12}});
+      you(s, {side: 0.17, to: v(0.0, 1.2, -0.5), eyes: {x: -0.5, y: 0.1, open: 1.25 * blink(t, 77.6), size: 0.12}});
       him(s, {lit: 0.08, eyes: {glow: 0.5}});
-      const up = eout(39.4, 39.8, t);
-      const tipAt = mix(v(0.05, 0.75, -0.3), v(-0.29, 1.04, -0.2), up).add(v(-0.03 * ss(41, 42.2, t), 0, 0.002 * n1(t * 7, 2)));
+      const up = eout(76.35, 76.75, t);
+      const tipAt = mix(v(0.05, 0.75, -0.3), v(-0.29, 1.04, -0.2), up).add(v(-0.03 * ss(77.9, 79.1, t), 0, 0.002 * n1(t * 7, 2)));
       const dir = v(-0.5, 0.8, -0.1);
-      c.hold(tipAt, dir, ss(40.3, 41.3, t), t < 40.75 ? t - 39.93 : null);
-      her(s, {x: 0.236, y: -0.44, z: 0.372, yaw: -2.115, lean: 0.8, to: v(-0.5, 1.04, -0.12), roll: lerp(0.1, 0.26, ss(40, 42, t)), smear: 1, eyes: {open: blink(t, 41.3)}, R: {...pinch(tipAt, dir, v(-1, 0.1, 0.1)), pole: [0.6, -0.8, -0.6]}, L: {to: [0.22, 0.8, 0.1]}});
+      c.hold(tipAt, dir, ss(77.25, 78.25, t), t < 77.75 ? t - 76.93 : null);
+      her(s, {face: v(-0.12, 1.32, -0.02), yaw: -2.115, lean: 0.85, to: v(-0.36, 1.02, -0.32), roll: snap(t, 0.1, [77.1, 0.3], [78.4, 0.5]), smear: 1, wide: 0.85, eyes: {size: 0.1}, R: {...pinch(tipAt, dir, v(-1, 0.1, 0.1)), pole: [0.6, -0.8, -0.6]}, L: {to: [0.22, 0.8, 0.1]}});
       return {exposure: 1.3, vignette: 0.5};
     },
     enter: 'whipL',
@@ -657,21 +875,21 @@ export const SHOTS: Shot[] = [
   {
     // And you can't even scream.
     t0: CUT.lens,
-    cam: (t) => ({pos: v(-0.5, 1.03, -0.05), look: v(-0.27, 1.13, -0.62), fov: 50, focus: lerp(0.5, 0.115, ss(43.2, 45, t)), blur: 12, shake: 0.9, roll: 0.02 * Math.sin(t * 3)}),
+    cam: (t) => ({pos: v(-0.5, 1.03, -0.05), look: v(-0.3, 1.09, -0.6), fov: 58, focus: lerp(0.5, 0.115, ss(80.2, 81.0, t)), blur: 12, shake: 0.9, roll: 0.02 * Math.sin(t * 3)}),
     set: (t, s) => {
       const c = night(s, t, {nose: true, moon: 0, amb: 0.34});
       s.spot({from: v(-0.86, 1.5, -0.05), to: v(-0.25, 1.15, -0.55), color: '#ff6a50', power: 5, angle: 0.8, soft: 0.9, shadow: false});
       s.spot({from: v(0.3, 2.05, -2.2), to: v(-0.2, 1.3, -0.6), color: COLD_BLUE, power: 26, angle: 0.4, soft: 0.8, beam: 0.1});
       s.point({at: v(-0.45, 0.9, -0.1), color: '#ffcfa0', power: 0.03});
       c.call(1);
-      const k = 0.45 * ss(42.2, 43.6, t) + 0.55 * ss(43.4, 45.1, t);
-      const away = ein(45.3, 45.9, t, 2);
+      const k = 0.45 * ss(79.1, 80.0, t) + 0.55 * ss(79.9, 81.0, t);
+      const away = ein(81.25, 81.75, t, 2);
       const eye = v(-0.5, 1.03, -0.05);
-      const f = v(0.23, 0.14, -0.57).normalize();
+      const f = v(0.21, 0.13, -0.57).normalize();
       const tipAt = mix(v(-0.27, 0.97, -0.42), eye.clone().addScaledVector(f, 0.1).add(v(0, -0.026, 0)), k).add(v(0.001 * n1(t * 9, 1), 0.001 * n1(t * 9, 2) - 0.16 * away, 0));
       const dir = v(-0.38, 0.3, 0.72);
       c.hold(tipAt, dir, 1);
-      her(s, {x: 0.06, y: -0.47, z: -0.88, yaw: -0.7, lean: 0.72 + 0.05 * k, to: eye, roll: lerp(0.16, -0.24, ss(42.4, 44.9, t)), smear: 1, eyes: {size: 0.1, open: blink(t, 45.2) * 1.05}, R: {...pinch(tipAt, dir, v(0.2, 1, 0.2)), curl: [1.2, 0.8, 1.45, 1.55, 1.6], pole: [0.8, -0.8, 0]}});
+      her(s, {face: v(-0.29, 1.18, lerp(-0.55, -0.49, k)), yaw: -0.7, lean: 0.8, to: eye, roll: snap(t, 0.16, [79.75, -0.12], [80.55, -0.42]), smear: 1, wide: lerp(0.88, 1, eout(80.55, 81.0, t)), eyes: {size: 0.09}, R: {...pinch(tipAt, dir, v(0.2, 1, 0.2)), pole: [0.8, -0.8, 0]}});
       return {exposure: 1.3, vignette: 0.6};
     },
   },
@@ -679,7 +897,7 @@ export const SHOTS: Shot[] = [
     // But she writes something on your napkin.
     t0: CUT.napkin,
     cam: (t) => {
-      const k = ss(45.9, 50.2, t);
+      const k = ss(81.75, 87.2, t);
       const d = lerp(0.44, 0.36, k);
       return {pos: v(NAPKIN.x + lerp(0.03, 0.0, k), NAPKIN.y + d, NAPKIN.z + 0.12), look: v(NAPKIN.x, NAPKIN.y, NAPKIN.z + lerp(0.035, 0.028, k)), fov: fit(0.19, 0.4), focus: d, blur: 12, shake: 0.5, roll: lerp(-0.07, -0.02, k)};
     },
@@ -701,11 +919,11 @@ export const SHOTS: Shot[] = [
       for (let i = -4; i <= 4; i++) hand.addScaledVector(on(u + i * 0.02), 1 / 9);
       const slack = tipAt.clone().sub(hand).clampLength(0, 0.014);
       const off = ein(WROTE + 0.02, WROTE + 0.3, t, 2);
-      tipAt.add(NAPKIN).add(v(0.2 * off, 0.05 * (1 - ss(45.9, WRITE, t)) + 0.05 * off, 0.03 * off));
+      tipAt.add(NAPKIN).add(v(0.2 * off, 0.05 * (1 - ss(82, WRITE, t)) + 0.05 * off, 0.03 * off));
       const dir = v(-0.5, -0.82, -0.28).normalize();
       c.hold(tipAt, slack.clone().addScaledVector(dir, 0.07), 1);
       you(s, {to: NAPKIN});
-      her(s, {x: 0.2, y: -0.3, z: 0.25, yaw: -2.1, lean: 0.7, to: NAPKIN, smear: 1, R: {...pinch(tipAt.clone().sub(slack), dir, v(-0.75, 0, -0.65)), pole: [0.8, 0.8, 0]}, L: {to: [0.22, 0.8, 0.1]}});
+      her(s, {face: v(-0.02, 1.3, 0.0), yaw: -2.1, lean: 0.8, to: NAPKIN, smear: 1, wide: 1, R: {...pinch(tipAt.clone().sub(slack), dir, v(-0.75, 0, -0.65)), pole: [0.8, 0.8, 0]}, L: {to: [0.22, 0.8, 0.1]}});
       return {exposure: 1.3, vignette: 0.5};
     },
     enter: 'push',
@@ -714,7 +932,7 @@ export const SHOTS: Shot[] = [
   {
     // Don't read that.
     t0: CUT.dont,
-    cam: (t) => speakerCam(1.7 + 0.8 * ss(50.2, 51.6, t), lerp(-0.16, -0.24, ss(50.2, 51.6, t)) + 0.012 * n1(t * 14, 3) * captainTalks(t), -0.012),
+    cam: (t) => speakerCam(1.7 + 0.8 * ss(87.2, 88.8, t), lerp(-0.16, -0.24, ss(87.2, 88.8, t)) + 0.012 * n1(t * 14, 3) * captainTalks(t), -0.012),
     set: (t, s) => {
       const c = night(s, t, {amb: 0.2, moon: 0});
       s.spot({from: v(-0.35, 1.25, 0.6), to: v(-1.0, 1.64, -0.12), color: COLD_BLUE, power: 1.6, angle: 0.6, soft: 0.8});
@@ -722,14 +940,14 @@ export const SHOTS: Shot[] = [
       s.point({at: v(-0.95, 1.6, -0.08), color: '#ff2a18', power: 0.02 * captainTalks(t)});
       c.call(1);
       c.speaker(1.3 * captainTalks(t));
-      return {exposure: 1.3, vignette: 0.6, glitch: 0.5 * hit(50.4, t, 0.1) + 0.35 * hit(51.0, t, 0.08)};
+      return {exposure: 1.3, vignette: 0.6, glitch: 0.5 * hit(87.4, t, 0.1) + 0.35 * hit(88.0, t, 0.08)};
     },
     enter: 'whipL',
   },
   {
     // How can he see you?
     t0: CUT.see,
-    cam: (t) => ({...onYou(lerp(0.47, 0.4, ss(51.6, 53.3, t)), 0.78, {yaw: -0.1, y: 0.49, up: 0.13}), roll: 0.05}),
+    cam: (t) => ({...onYou(lerp(0.47, 0.4, ss(88.85, 90.7, t)), 0.78, {yaw: -0.1, y: 0.49, up: 0.13}), roll: 0.05}),
     set: (t, s) => {
       const c = night(s, t, {hide: cleared, moon: 0.4, amb: 0.34});
       s.spot({from: v(-0.8, 1.55, -0.5), to: v(-0.5, 1.02, 0), color: '#ff5a44', power: 3.4, angle: 0.8, soft: 0.9, near: 0.08});
@@ -737,9 +955,9 @@ export const SHOTS: Shot[] = [
       s.point({at: v(-0.45, 1.15, -0.8), color: '#ffd0a0', power: 0.12});
       c.call(1);
       const dart = (a: number, b: number, x: number) => lerp(a, b, eout(x, x + 0.09, t));
-      const x = t < 52.1 ? dart(0, 0.7, 51.72) : t < 52.55 ? dart(0.7, -0.75, 52.1) : dart(-0.75, 0.05, 52.6);
-      you(s, {to: mix(v(-0.52, 0.85, -0.6), v(-0.5, 1.03, -0.9), eout(51.7, 52, t)), eyes: {x, y: dart(-0.7, 0.15, 51.7), open: 1.25 * blink(t, 52.58), size: 0.11}});
-      him(s, {lit: 0.22, lean: lerp(0.16, 0.34, ss(51.6, 53.3, t)), to: v(-0.5, 1.05, 0), eyes: {glow: 0.8, size: 0.1}});
+      const x = t < 89.42 ? dart(0, 0.7, 89.0) : t < 89.9 ? dart(0.7, -0.75, 89.42) : dart(-0.75, 0.05, 90.0);
+      you(s, {to: mix(v(-0.52, 0.85, -0.6), v(-0.5, 1.03, -0.9), eout(88.97, 89.3, t)), eyes: {x, y: dart(-0.7, 0.15, 88.97), open: 1.25 * blink(t, 89.96), size: 0.11}});
+      him(s, {lit: 0.22, lean: lerp(0.16, 0.34, ss(88.85, 90.7, t)), to: v(-0.5, 1.05, 0), eyes: {glow: 0.8, size: 0.1}});
       return {exposure: 1.3, vignette: 0.55};
     },
     exit: 'push',
@@ -777,7 +995,7 @@ export const SHOTS: Shot[] = [
       if (k > 0.55) {
         you(s, {to: v(-0.5, 1.0, -1)});
         // he hears you coming
-        const turn = eout(57.62, 57.84, t);
+        const turn = eout(CUT.him - 0.38, CUT.him - 0.16, t);
         listening(s, c, {lit: 0.9, glow: turn, to: mix(v(-0.45, 1.1, -1), LANDING.pos, turn), eyes: {open: 1.1 * turn, size: 0.1}});
       }
       return {exposure: 1.3, vignette: 0.55};
@@ -788,7 +1006,7 @@ export const SHOTS: Shot[] = [
     // Smile back.
     t0: CUT.him,
     cam: (t) => {
-      const k = ss(58, 60.6, t);
+      const k = ss(97.45, 101.05, t);
       return {pos: v(lerp(-0.26, -0.3, k), 1.12, lerp(-1.02, -0.84, k)), look: v(-0.35, 1.09, 0.1), fov: 40, focus: lerp(1.02, 0.86, k), blur: 7, shake: 0.4, roll: -0.05};
     },
     set: (t, s) => {
@@ -797,47 +1015,76 @@ export const SHOTS: Shot[] = [
       s.spot({from: v(0.45, 1.8, 1.2), to: v(-0.3, 1.1, 0.15), color: COLD_BLUE, power: 16, angle: 0.5, soft: 0.8});
       s.point({at: v(-0.55, 1.1, -0.8), color: '#ffd0a0', power: 0.12});
       c.call(1);
-      const slide = eout(59.2, 59.7, t);
+      const slide = eout(98.9, 99.5, t);
       you(s, {to: v(-0.55, 1.05, -1), eyes: {x: lerp(0.0, 0.8, slide), y: 0.05, open: 1.25, size: 0.1}, side: 0.05 * slide});
-      listening(s, c, {lit: 1.2, glow: 1, out: eout(58.0, 58.95, t), to: v(-0.42, 1.06, -0.9), roll: 0.12, eyes: {x: lerp(-0.5, 0.35, eout(60.0, 60.12, t)), open: blink(t, 59.96)}});
+      listening(s, c, {lit: 1.2, glow: 1, out: eout(97.45, 98.45, t), to: v(-0.42, 1.06, -0.9), roll: 0.12, eyes: {x: lerp(-0.5, 0.35, eout(100.35, 100.47, t)), open: blink(t, 100.31)}});
       return {exposure: 1.3, vignette: 0.55};
     },
   },
   {
-    // So who do you trust? Him, or her?
+    // So who do you trust? Him, or her? Then you go back to sleep, and the film starts again.
     t0: CUT.both,
     cam: (t) => {
       const d = dive(t);
-      const k = eout(60.6, 62.2, t, 2) * 0.6 + 0.4 * ss(60.6, 67.7, t);
-      return {pos: v(-0.47, 1.17, lerp(-1.62, -1.5, k)), look: v(-0.47, 1.1, 0.05), fov: 57, focus: 1.55, blur: 7, roll: 0.09 * d + 0.012 * d * n1(t * 9, 4), shake: 0.6 + d};
+      const k = eout(101.05, 103, t, 2) * 0.6 + 0.4 * ss(101.05, 106.5, t);
+      const q = ss(106.35, END - 0.04, t);
+      return {pos: mix(v(-0.47, 1.17, lerp(-1.64, -1.52, k)), BED.pos, q), look: mix(v(-0.47, 1.12, 0.05), BED.look, q), fov: lerp(58, BED.fov, q), focus: lerp(1.55, BED.focus as number, q), blur: lerp(7, BED.blur!, q), roll: 0.09 * d + 0.012 * d * n1(t * 9, 4), shake: 0.4 + (0.2 + d) * (1 - q)};
     },
     set: (t, s) => {
-      const c = night(s, t, {hide: cleared, moon: 0.5});
+      const q = ss(106.35, END - 0.12, t);
+      const c = night(s, t, {hide: cleared, moon: lerp(0.5, bedLight.moon, q)});
+      s.ambient(new THREE.Color('#7f9fdc').lerp(bedLight.sky, q), new THREE.Color('#141c2e').lerp(bedLight.ground, q), lerp(0.42, bedLight.amb, q));
       const d = dive(t);
       const his = t < at('him') ? 0 : t < at('her') ? 1 : 0.35;
-      const hers = t < at('her') ? (t < at('him') ? 0 : 0.2) : t < 64.6 ? 1 : 0.35;
-      s.spot({from: v(-0.45, 1.5, -1.3), to: v(-0.47, 1.25, 0.1), color: '#ff7458', power: 7.5, angle: 0.62, soft: 0.9, beam: 0.1, near: 0.08, radius: 7, bias: 0.03});
-      s.spot({from: v(0.5, 2.1, 1.9), to: v(-0.4, 1.35, 0), color: COLD_BLUE, power: 30, angle: 0.5, soft: 0.8, radius: 6});
-      s.point({at: v(lerp(-0.85, -0.1, hers), 1.2, -0.9), color: '#ffd0a0', power: 0.3 * Math.max(his, hers) + 0.1});
+      const hers = t < at('her') ? (t < at('him') ? 0 : 0.2) : t < 105.1 ? 1 : 0.35;
+      const {key, back} = bedLight;
+      s.spot({from: mix(v(-0.45, 1.5, -1.3), key.from, q), to: mix(v(-0.47, 1.25, 0.1), key.to, q), color: new THREE.Color('#ff7458').lerp(key.color, q), power: lerp(7.5, key.power, q), angle: lerp(0.62, key.angle, q), soft: 0.9, beam: lerp(0.1, 0.16, q), near: 0.08, radius: 7, bias: lerp(0.03, 0.04, q)});
+      s.spot({from: mix(v(0.5, 2.1, 1.9), back.from, q), to: mix(v(-0.4, 1.35, 0), back.to, q), color: COLD_BLUE, power: lerp(30, back.power, q), angle: lerp(0.5, back.angle, q), soft: 0.8, radius: 6});
+      s.point({at: v(lerp(-0.85, -0.1, hers), 1.2, -0.9), color: '#ffd0a0', power: (0.3 * Math.max(his, hers) + 0.1) * (1 - q)});
+      s.point({at: v(-0.85, 1.12, -0.95), color: WARM, power: 0.7 * q});
       c.call(1);
       c.tray.visible = c.napkin.visible = true;
       c.write(1);
-      c.drink(t, {fill: 0.92, ring: 0.3 + d, tilt: 0.25 * d, at: CUP.clone().add(v(0, 0, -0.05 * d))});
-      const side = t < at('him') ? 0 : t < at('her') ? -1 : t < 64.8 ? 1 : 0;
-      const since = side < 0 ? at('him') : side > 0 ? at('her') : 64.8;
+      // the tray folds away, because there is none in the first picture
+      const sink = v(0, -0.22 * ss(107.4, 108.35, t), 0);
+      c.tray.position.copy(sink);
+      c.napkin.position.copy(NAPKIN).add(sink);
+      c.drink(t, {fill: 0.92, ring: 0.3 + d, tilt: 0.25 * d, at: CUP.clone().add(v(0, 0, -0.05 * d)).add(sink)});
+      const side = t < at('him') ? 0 : t < at('her') ? -1 : t < 105.3 ? 1 : 0;
+      const since = side < 0 ? at('him') : side > 0 ? at('her') : 105.3;
       const flick = eout(since, since + 0.1, t);
-      const x = side ? 0.65 * side * flick : t < 64.8 ? 0 : 0.65 * (1 - flick);
-      you(s, {to: v(-0.47, 1.08, -1.5), eyes: {x, y: 0.35 * Math.abs(x), open: 1.22 * blink(t, 62.45, 63.3, 64.9), size: 0.12}});
-      const rise = eout(60.6, 61.5, t);
-      const lean = ss(65.3, 66.8, t);
-      him(s, {x: lerp(-0.6, -0.72, rise), hip: lerp(0.5, 0.64, rise), z: PITCH - 0.08, lean: lerp(0.3, 0.52, rise) + 0.1 * lean, to: v(-0.47, 1.17, -1.6), roll: -0.1 * rise - 0.16 * lean, R: {world: true, to: [-0.4, 0.985, 0.2], dir: [-0.35, -0.55, -0.7], palm: [0, -0.7, 0.6], curl: 0.45, pole: [-1, 0.3, 0]}, L: {world: true, to: [-0.7, 0.98, 0.2], dir: [0.3, -0.55, -0.7], palm: [0, -0.7, 0.6], curl: 0.45, pole: [1, 0.3, 0]}, eyes: {open: blink(t, 63.6)}});
-      const tap = 0.014 * Math.max(0, Math.sin((t - 61.2) * 7)) * ss(61, 61.2, t) * (1 - ss(62.4, 62.6, t));
-      her(s, {x: 0.1, y: -0.2, z: 0.2, yaw: -2.35, lean: 0.86, to: v(-0.47, 1.17, -1.6), roll: 0.12 + 0.1 * ss(62.8, 63.8, t), smear: 1, eyes: {open: blink(t, 62.2)}, R: {...point(HER, -1, NAPKIN.clone().add(v(0.07, 0.012 + tap, 0.0)), v(-0.55, -0.8, -0.1), v(-0.5, 0.3, 0.2)), pole: [-0.9, -0.5, -0.5]}, L: {to: [0.2, 0.8, 0.12]}});
-      c.dust(t, v(-0.4, 1.2, -0.5), v(0.9, 0.9, 0.9));
+      const x = side ? 0.65 * side * flick : t < 105.3 ? 0 : 0.65 * (1 - flick);
+      // the eyes give up
+      const heavy = 1 - 0.55 * ss(106.3, 106.9, t) - 0.45 * ss(107.3, 107.85, t);
+      const nod = ss(106.9, END - 0.1, t);
+      you(s, {to: mix(v(-0.47, 1.08, -1.5), dozing.to!, nod), roll: dozing.roll! * nod, eyes: {x, y: 0.35 * Math.abs(x), open: 1.22 * blink(t, 102.6, 103.75, 105.4) * heavy, size: 0.12}});
+      const rise = eout(101.05, 102, t) * (1 - ss(107.2, END - 0.1, t));
+      const lean = ss(105.7, 106.4, t) * (1 - ss(107.2, END - 0.1, t));
+      him(s, {x: lerp(-0.5, -0.72, rise), hip: lerp(0.5, 0.64, rise), z: PITCH - 0.08 * rise, lean: lerp(0.05, 0.52, rise) + 0.12 * lean, to: mix(v(SEAT.C, 1.1, -2), v(-0.47, 1.17, -1.6), rise), roll: -0.1 * rise - 0.2 * lean, lit: lerp(lurking.lit!, 1, rise), R: {world: true, to: mix(v(-0.3, 0.8, 0.45), v(-0.4, 0.985, 0.2), rise).toArray(), dir: [-0.35, -0.55, -0.7], palm: [0, -0.7, 0.6], curl: 0.45, pole: [-1, 0.3, 0]}, L: {world: true, to: mix(v(-0.7, 0.8, 0.45), v(-0.7, 0.98, 0.2), rise).toArray(), dir: [0.3, -0.55, -0.7], palm: [0, -0.7, 0.6], curl: 0.45, pole: [1, 0.3, 0]}, eyes: {open: blink(t, 104.4), glow: lerp(0.3, 1, rise)}});
+      const tap = 0.014 * Math.max(0, Math.sin((t - 101.7) * 7)) * ss(101.5, 101.7, t) * (1 - ss(102.9, 103.1, t));
+      const leave = ss(106.5, 107.5, t);
+      her(s, {face: v(-0.13, 1.36, -0.06).lerp(v(0.42, 1.75, -0.1), leave), yaw: -2.35, lean: 0.86, to: v(-0.47, 1.17, -1.6), roll: snap(t, 0.12, [103.95, 0.34], [105.0, 0.5]), smear: 1, wide: 1, eyes: {size: 0.1}, R: {...point(HER, -1, NAPKIN.clone().add(v(0.07 + 0.3 * leave, 0.012 + tap, 0.0)), v(-0.55, -0.8, -0.1), v(-0.5, 0.3, 0.2)), pole: [-0.9, -0.5, -0.5]}, L: {to: [0.2, 0.8, 0.12]}});
+      if (q < 0.4) c.dust(t, v(-0.4, 1.2, -0.5), v(0.9, 0.9, 0.9));
       return {exposure: 1.3, vignette: 0.45};
     },
   },
 ];
+
+/** The moments she is suddenly closer. */
+const NEARER = [27.78, 28.8, 29.95];
+/** Her in the aisle, too tall for the plane. Her smile grows on "never". */
+function standing(s: Stage, t: number) {
+  const click = [39.4, 39.62, 39.85, 40.1, 40.32];
+  const wide = 0.12 + click.reduce((a, x) => a + 0.085 * eout(x, x + 0.09, t), 0) + 0.02 * ss(41.8, 42.3, t);
+  const k = eout(38.5, 38.6, t);
+  her(s, {x: 0, z: -2.2, yaw: 0, hip: 1.07, lean: 0.12, curve: 1.5, to: mix(v(0.9, 0.9, -1.7), v(0, 1.35, 0), k), roll: snap(t, 0.3, [38.5, 0.4], [40.75, 0.2], [41.15, -0.12], [41.55, -0.52]), wide, eyes: {size: 0.1, glow: 1.4}});
+}
+/** Her face, close to yours. */
+const LEANING: Her = {face: v(-0.32, 1.15, -0.5), yaw: -0.62, lean: 0.8, to: EYE};
+/** Her, bent over you from the aisle with the pot. */
+function pouring(s: Stage, c: Cabin, o: {lip: V3; tilt: number; to: V3; roll?: number; wide?: number}) {
+  her(s, {face: v(-0.13, 1.4, -0.1), yaw: -2.35, lean: 0.8, to: o.to, roll: o.roll, wide: o.wide, eyes: {size: 0.11}, R: {...tip(c, o.lip, -1.9, o.tilt, -1), pole: [0.4, 0.8, -0.6]}, L: {to: [0.2, 0.8, 0.12]}});
+}
 
 /** Where the cord leads: his face, seen from the aisle. */
 const LANDING = {pos: v(0.02, 1.27, 0.1), look: v(-0.4, 1.36, 0.72)};
@@ -870,12 +1117,15 @@ function listening(s: Stage, c: Cabin, o: {lit: number; glow: number; out?: numb
   him(s, {...base, R: {world: true, to: to.toArray(), dir: wrap.toArray(), palm: back.clone().multiplyScalar(-1).toArray(), curl: [0.6, 0.95, 1.0, 1.0, 1.0], pole: [-1, -0.8, 0]}});
 }
 
-/** Thumbnail: her, bent over you. */
+/** Thumbnail: her, in front of your face. */
 export const COVER: Shot = {
   t0: 0,
   cam: (_, s) => {
-    const c = SHOTS[10].cam(21.3, s);
-    return {...c, look: c.look.clone().add(v(0, -0.075, 0)), fov: 56, shake: 0};
+    const c = frame(50.6).cam(50.6, s);
+    return {...c, look: c.look.clone().add(v(0.03, 0, 0)), shake: 0};
   },
-  set: (_, s) => SHOTS[10].set(21.3, s),
+  set: (_, s) => frame(50.6).set(50.6, s),
 };
+function frame(t: number) {
+  return SHOTS.filter((x) => x.t0 <= t).at(-1)!;
+}
