@@ -5,18 +5,20 @@ import {clamp, eout, hit, lerp, n1, ss} from '../three/util';
 import {BLUE, Captions, ClockBar, heavy, outline, row, YELLOW} from '../ui/Overlay';
 import {at, captions, GASP, HOLD, storyClock} from './timeline';
 
-/** The hook, one word at a time, across the dark band of the bed. */
-const WORDS: [string, number, boolean?][][] = [
+/** Word, when it lands, and whether it is the key word. */
+export type Word = [string, number, boolean?];
+const WORDS: Word[][] = [
   [['YOUR', 0], ['DAD', 0]],
   [['CAME', 0.62], ['HOME', 0.86]],
   [['TWICE', 1.18, true]],
 ];
-const Hook: React.FC<{t: number}> = ({t}) => {
-  if (t > 2.1) return null;
+/** The hook, one word at a time. `big` is the size of the line with the key word. */
+export const Hook: React.FC<{t: number; lines: Word[][]; end: number; top: number; size: number; big: number}> = ({t, lines, end, top, size, big}) => {
+  if (t > end) return null;
   return (
-    <div style={row(888)}>
-      {WORDS.map((line, i) => (
-        <div key={i} style={{...heavy(line[0][2] ? 210 : 122, 74), ...outline(line[0][2] ? 24 : 18), marginTop: i ? 6 : 0}}>
+    <div style={row(top)}>
+      {lines.map((line, i) => (
+        <div key={i} style={{...heavy(line[0][2] ? big : size, 74), ...outline(line[0][2] ? 24 : 18), marginTop: i ? 6 : 0}}>
           {line.map(([w, t0, key]) => {
             const k = t0 ? eout(t0, t0 + 0.1, t) : 1;
             return (
@@ -42,17 +44,18 @@ const NightLabel: React.FC<{t: number}> = ({t}) => {
 };
 
 /** A rule comes back the moment it is under pressure. */
-const TAGS: [number, number, number, string][] = [
+export type Tag = [number, number, number, string];
+const TAGS: Tag[] = [
   [19.55, 22.0, 3, 'TRUST THE PHONE'],
   [22.35, 24.1, 2, 'NO GLASSES? NOT DAD'],
   [26.75, 28.2, 1, 'DON’T MAKE A SOUND'],
 ];
-const RuleTag: React.FC<{t: number}> = ({t}) => {
-  const r = TAGS.find(([a, b]) => t >= a && t < b);
+export const RuleTag: React.FC<{t: number; tags: Tag[]; top?: number}> = ({t, tags, top = 300}) => {
+  const r = tags.find(([a, b]) => t >= a && t < b);
   if (!r) return null;
   const k = eout(r[0], r[0] + 0.12, t, 2);
   return (
-    <div style={row(300, {transform: `scale(${1.9 - 0.9 * k}) rotate(-2deg)`, opacity: clamp(k * 3)})}>
+    <div style={row(top, {transform: `scale(${1.9 - 0.9 * k}) rotate(-2deg)`, opacity: clamp(k * 3)})}>
       <span style={{...heavy(62, 82), color: '#fff', backgroundColor: '#c8201b', padding: '16px 28px 14px', borderRadius: 12, display: 'inline-block', boxShadow: '0 12px 40px rgba(0,0,0,.6)'}}>
         RULE {r[2]} <span style={{fontWeight: 700, fontSize: 48}}>{r[3]}</span>
       </span>
@@ -81,14 +84,14 @@ const Air: React.FC<{t: number}> = ({t}) => {
   );
 };
 
-const Pick: React.FC<{t: number; t0: number; word: string; sub: string; color: string; style: React.CSSProperties}> = ({t, t0, word, sub, color, style}) => {
+export const Pick: React.FC<{t: number; t0: number; word: string; sub: string; small?: number; color: string; style: React.CSSProperties}> = ({t, t0, word, sub, small = 46, color, style}) => {
   if (t < t0) return null;
   const k = eout(t0, t0 + 0.13, t);
   const s = eout(t0 + 0.25, t0 + 0.45, t);
   return (
     <div style={{position: 'absolute', transform: `scale(${1.6 - 0.6 * k})`, opacity: clamp(k * 2), ...style}}>
       <div style={{...heavy(128, 74), color, ...outline(18)}}>{word}</div>
-      <div style={{...heavy(46, 88), fontWeight: 700, color: '#fff', marginTop: 8, opacity: s, textShadow: '0 3px 12px #000'}}>{sub}</div>
+      <div style={{...heavy(small, 88), fontWeight: 700, color: '#fff', marginTop: 8, opacity: s, textShadow: '0 3px 12px #000'}}>{sub}</div>
     </div>
   );
 };
@@ -143,8 +146,8 @@ export const Overlay: React.FC = () => {
   return (
     <AbsoluteFill>
       <NightLabel t={t} />
-      <Hook t={t} />
-      <RuleTag t={t} />
+      <Hook t={t} lines={WORDS} end={2.1} top={888} size={122} big={210} />
+      <RuleTag t={t} tags={TAGS} />
       <Air t={t} />
       <Captions t={t} list={captions} />
       <ClockBar c={c} scale={1 + 0.4 * jump} />

@@ -3,15 +3,13 @@ import {clamp, lerp, v, V3} from './util';
 
 // The stick people: tapered clay tubes for limbs, a carved head with hollow sockets and glowing pupils.
 
-const CAP = 4;
-
 /** A tapered round tube through a list of points, rebuilt in place each frame. */
 export class Tube {
   readonly geo = new THREE.BufferGeometry();
   private p: Float32Array;
   private n: Float32Array;
-  constructor(private rings: number, private sides: number) {
-    const R = rings + CAP * 2;
+  constructor(readonly rings: number, private sides: number, private cap = 4) {
+    const R = rings + cap * 2;
     const W = sides + 1;
     this.p = new Float32Array(R * W * 3);
     this.n = new Float32Array(R * W * 3);
@@ -34,7 +32,7 @@ export class Tube {
   }
 
   set(pts: V3[], rad: (t: number) => number) {
-    const {rings, sides, p, n} = this;
+    const {rings, sides, cap, p, n} = this;
     const W = sides + 1;
     const T = v();
     const N = v();
@@ -66,8 +64,8 @@ export class Tube {
     B.crossVectors(T, N);
     const c = v();
     const r0 = rad(0);
-    for (let k = 0; k < CAP; k++) {
-      const f = ((k + 0.001) / CAP) * Math.PI * 0.5;
+    for (let k = 0; k < cap; k++) {
+      const f = ((k + 0.001) / cap) * Math.PI * 0.5;
       put(c.copy(pts[0]).addScaledVector(T, -r0 * Math.cos(f)), r0 * Math.sin(f), -Math.cos(f), Math.sin(f));
     }
     for (let i = 0; i < rings; i++) {
@@ -78,8 +76,8 @@ export class Tube {
       put(pts[i], rad(i / (rings - 1)), 0, 1);
     }
     const r1 = rad(1);
-    for (let k = CAP - 1; k >= 0; k--) {
-      const f = ((k + 0.001) / CAP) * Math.PI * 0.5;
+    for (let k = cap - 1; k >= 0; k--) {
+      const f = ((k + 0.001) / cap) * Math.PI * 0.5;
       put(c.copy(pts[rings - 1]).addScaledVector(T, r1 * Math.cos(f)), r1 * Math.sin(f), Math.cos(f), Math.sin(f));
     }
     this.geo.attributes.position.needsUpdate = true;
@@ -180,7 +178,7 @@ totalEmissiveRadiance += uRim*pow(1.0 - saturate(dot(normalize(vNormal), normali
   return m;
 };
 
-const limbMaterial = (color: THREE.ColorRepresentation, uRim: THREE.IUniform) => {
+export const limbMaterial = (color: THREE.ColorRepresentation, uRim: THREE.IUniform) => {
   const m = new THREE.MeshStandardMaterial({color, roughness: 0.62});
   m.onBeforeCompile = (s) => {
     s.uniforms.uRim = uRim;
@@ -251,14 +249,17 @@ export class Figure {
   readonly crack = new THREE.Group();
   readonly glint = new THREE.MeshBasicMaterial({color: '#000', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false});
   readonly hat = new THREE.Group();
+  /** Where the joints ended up in the last pose, in figure space, so that clothes can follow. Pairs are left, right. */
+  readonly bones = {hip: v(), mid: v(), top: v(), up: v(), S: [v(), v()], E: [v(), v()], H: [v(), v()], K: [v(), v()], F: [v(), v()]};
   private skull: THREE.Mesh;
   private face: THREE.MeshStandardMaterial;
   private torso = new Tube(26, 20);
   private neck = new Tube(8, 14);
   private arm = [new Tube(26, 14), new Tube(26, 14)];
   private leg = [new Tube(28, 14), new Tube(28, 14)];
-  private feet: THREE.Mesh[] = [];
+  readonly feet: THREE.Mesh[] = [];
   private hands: {g: THREE.Group; f: Tube[]; key: string}[] = [];
+  private root = 0; // how far a straight finger runs on into the palm
   private u = {
     uEyeA: {value: new THREE.Vector4()},
     uEyeB: {value: new THREE.Vector4()},
@@ -266,7 +267,8 @@ export class Figure {
     uEyeD: {value: new THREE.Vector4(0.2, 0, 0, 0)},
   };
 
-  constructor(readonly b: Build) {
+  /** `detail` below 1 saves work on people in the background. */
+  constructor(readonly b: Build, detail = 1) {
     this.skin = limbMaterial(b.color, this.rim);
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D = this.group) => {
       const m = new THREE.Mesh(geo, mat);
@@ -277,7 +279,7 @@ export class Figure {
     };
     [this.torso, this.neck, ...this.arm, ...this.leg].forEach((t) => add(t.geo, this.skin));
     this.face = faceMaterial(b.color, {...this.u, uRim: this.rim});
-    this.skull = add(new THREE.SphereGeometry(1, 160, 112), this.face, this.head);
+    this.skull = add(new THREE.SphereGeometry(1, Math.round(160 * detail), Math.round(112 * detail)), this.face, this.head);
     this.skull.scale.set(...b.head);
     this.group.add(this.head);
     for (let i = 0; i < 2; i++) {
@@ -362,6 +364,11 @@ export class Figure {
     const mid = hip.clone().add(tilt(b.torso * 0.5, 1 - (p.curve ?? 0.25)));
     const top = mid.clone().add(tilt(b.torso * 0.5, 1 + (p.curve ?? 0.25)));
     const up = top.clone().sub(mid).normalize();
+    const {bones} = this;
+    bones.hip.copy(hip);
+    bones.mid.copy(mid);
+    bones.top.copy(top);
+    bones.up.copy(up);
     this.torso.set(bend(hip.clone().addScaledVector(up, -b.r * 0.2), mid, top, 26, 0.9), (t) => b.r * (1.42 + 0.22 * Math.sin(t * Math.PI) + 0.42 * Math.exp(-Math.pow((t - 0.78) / 0.22, 2)) - 0.98 * Math.pow(t, 7)));
 
     const [hy, hp, hr] = p.head ?? [0, 0, 0];
@@ -381,6 +388,9 @@ export class Figure {
       if (spec.world) to.applyMatrix4(inv);
       const pole = spec.pole ? v(...spec.pole) : v(s * 0.7, -0.4, -0.8);
       const [E, H] = reach(S, to, b.upper, b.fore, pole);
+      bones.S[i].copy(S);
+      bones.E[i].copy(E);
+      bones.H[i].copy(H);
       this.arm[i].set(bend(S, E, H, 26), (t) => b.r * (1.0 - 0.24 * t));
       const fd = H.clone().sub(E).normalize();
       const dir = spec.dir ? v(...spec.dir).normalize() : fd;
@@ -403,6 +413,8 @@ export class Figure {
       const s = i ? -1 : 1;
       const A = v(f[0], f[1] + b.r * 1.0, f[2]);
       const [K, F] = reach(hip.clone().add(v(s * b.r * 0.8, 0, 0)), A, b.thigh, b.shin, v(...(p.knee ?? [s * 0.12, 0, 1])));
+      bones.K[i].copy(K);
+      bones.F[i].copy(F);
       this.leg[i].set(bend(hip.clone().add(v(s * b.r * 0.8, 0, 0)), K, F, 28), (t) => b.r * (1.16 - 0.32 * t));
       this.feet[i].position.set(F.x, F.y, F.z + b.r * 1.5);
     });
@@ -429,12 +441,46 @@ export class Figure {
       const l = L * (thumb ? 0.52 : len[k - 1]) * F;
       const a = thumb ? 0.95 - Math.max(0, c - 1) * 2.6 : spread * (1.5 - (k - 1)) * 1.2; // past 1 the thumb folds across the palm
       const d = (ang: number) => (thumb ? v(s * Math.sin(a) * Math.cos(ang * 0.5), Math.cos(a), Math.sin(ang * 0.9)) : v(s * Math.sin(a) * Math.cos(ang), Math.cos(a) * Math.cos(ang), Math.sin(ang))).normalize();
-      const A = base;
-      const B = A.clone().addScaledVector(d(c * 0.9), l * 0.5);
+      const root = thumb ? 0 : this.root * Math.max(0, 1 - c * 4);
+      const A = base.clone().addScaledVector(d(c * 0.9), -L * root);
+      const B = base.clone().addScaledVector(d(c * 0.9), l * 0.5);
       const C = B.clone().addScaledVector(d(c * 2.0), l * 0.5);
       const rr = Math.min(r * 0.36, L * 0.13) * (thumb ? 1.15 : 1);
-      h.f[k].set(bend(A, B, C, 9, 0.5), (t) => rr * (1.05 - (F > 1.5 ? 0.6 : 0.2) * t));
+      h.f[k].set(bend(A, B, C, h.f[k].rings, 0.5), (t) => rr * (1.05 - (F > 1.5 ? 0.6 : 0.2) * t) * (1 - 1.3 * root * Math.max(0, 1 - t * 5.3)));
     }
+  }
+
+  /** A smoother skull, rounder fingers and a fuller palm, for close-ups. */
+  refine() {
+    this.skull.geometry = new THREE.SphereGeometry(1, 320, 224);
+    const palm = new THREE.SphereGeometry(1, 40, 30);
+    const {position: p, normal: n} = palm.attributes;
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      const e = y > 0 ? 3.2 : 2; // square where the fingers start, round at the wrist
+      const flat = Math.pow(Math.abs(x), e) + Math.pow(Math.abs(y), e);
+      const k = 1 / Math.sqrt(Math.pow(flat, 2 / e) + z * z);
+      p.setXYZ(i, x * k, y * k, z * k);
+      const g = Math.pow(Math.max(flat * Math.pow(k, e), 1e-9), 2 / e - 1);
+      const out = v(g * Math.sign(x) * Math.pow(Math.abs(x * k), e - 1), g * Math.sign(y) * Math.pow(Math.abs(y * k), e - 1), z * k).normalize();
+      n.setXYZ(i, out.x, out.y, out.z);
+    }
+    this.arm.forEach((t, i) => {
+      const m = this.group.children.find((o) => (o as THREE.Mesh).geometry === t.geo) as THREE.Mesh;
+      m.geometry = (this.arm[i] = new Tube(26, 32)).geo;
+    });
+    this.root = 0.4;
+    for (const h of this.hands) {
+      h.key = '';
+      const [first, ...rest] = h.g.children as THREE.Mesh[];
+      first.geometry = palm;
+      rest.forEach((m, k) => (m.geometry = (h.f[k] = new Tube(17, 28, 8)).geo));
+    }
+  }
+
+  /** The two hands, left first: fingers along +y, palm toward +z. */
+  get grips() {
+    return this.hands.map((h) => h.g);
   }
 
   headWorld() {
