@@ -485,8 +485,10 @@ const STROKES: P2[][] = LINES.flatMap(([words, x0, y0, h]) => {
   return out;
 });
 const span = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const HOP = 0.05; // lifting the pen costs as much time as a short line
-const LENGTHS = STROKES.map((s) => s.slice(1).reduce((a, p, i) => a + span(s[i], p), HOP));
+const before = (i: number) => (i ? STROKES[i - 1][STROKES[i - 1].length - 1] : STROKES[0][0]);
+/** Moving the lifted pen costs time too, so her hand can glide back for a new line. */
+const HOPS = STROKES.map((s, i) => Math.max(0.05, span(before(i), s[0])));
+const LENGTHS = STROKES.map((s, i) => s.slice(1).reduce((a, p, j) => a + span(s[j], p), HOPS[i]));
 const INK = LENGTHS.reduce((a, b) => a + b, 0);
 
 /** Where the lipstick is after `k` of the writing (0..1), in shares of the napkin, and whether it touches. */
@@ -495,12 +497,12 @@ export const pen = (k: number): {at: P2; down: number} => {
   for (let i = 0; i < STROKES.length; i++) {
     if (left <= LENGTHS[i] || i === STROKES.length - 1) {
       const s = STROKES[i];
-      if (left < HOP) {
-        const from = i ? STROKES[i - 1][STROKES[i - 1].length - 1] : s[0];
-        const u = ss(0, HOP, left);
+      if (left < HOPS[i]) {
+        const from = before(i);
+        const u = ss(0, HOPS[i], left);
         return {at: [lerp(from[0], s[0][0], u), lerp(from[1], s[0][1], u)], down: 1 - Math.sin(u * Math.PI)};
       }
-      let d = left - HOP;
+      let d = left - HOPS[i];
       for (let j = 1; j < s.length; j++) {
         const l = span(s[j - 1], s[j]);
         if (d <= l || j === s.length - 1) {
@@ -1152,10 +1154,10 @@ export class Cabin {
       g.stroke();
     };
     STROKES.forEach((s, i) => {
-      if (left > HOP) {
-        run(s, left - HOP, 0, 33, '#a50f16');
-        run(s, left - HOP, 5, 11, 'rgba(72,2,6,.5)');
-        run(s, left - HOP, -6, 7, 'rgba(236,72,72,.5)');
+      if (left > HOPS[i]) {
+        run(s, left - HOPS[i], 0, 33, '#a50f16');
+        run(s, left - HOPS[i], 5, 11, 'rgba(72,2,6,.5)');
+        run(s, left - HOPS[i], -6, 7, 'rgba(236,72,72,.5)');
       }
       left -= LENGTHS[i];
     });
