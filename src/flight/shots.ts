@@ -916,8 +916,8 @@ export const SHOTS: Shot[] = [
       };
       const tipAt = on(u);
       const hand = v();
-      for (let i = -4; i <= 4; i++) hand.addScaledVector(on(u + i * 0.02), 1 / 9);
-      const slack = tipAt.clone().sub(hand).clampLength(0, 0.014);
+      for (let i = -4; i <= 4; i++) hand.addScaledVector(on(u + i * 0.035), 1 / 9);
+      const slack = tipAt.clone().sub(hand).clampLength(0, 0.02);
       const off = ein(WROTE + 0.02, WROTE + 0.3, t, 2);
       tipAt.add(NAPKIN).add(v(0.2 * off, 0.05 * (1 - ss(82, WRITE, t)) + 0.05 * off, 0.03 * off));
       const dir = v(-0.5, -0.82, -0.28).normalize();

@@ -85,7 +85,7 @@ const across = undo(around);
 const height = undo(upright);
 
 /** Where her hair starts, for an angle round the head. */
-export const hairline = keys([0, 0.64], [0.16, 0.7], [0.5, 0.66], [0.85, 0.44], [1.1, 0.2], [1.32, -0.06], [1.7, -0.3], [3.15, -0.62]);
+export const hairline = keys([0, 0.64], [0.16, 0.7], [0.5, 0.66], [0.85, 0.44], [1.1, 0.2], [1.32, -0.06], [1.7, -0.3], [2.25, -0.86], [3.15, -1.0]);
 
 /** Skin, painted by hand. */
 const complexion = () =>
