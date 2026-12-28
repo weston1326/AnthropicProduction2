@@ -45,7 +45,7 @@ const Hud: React.FC<{t: number}> = ({t}) => {
   );
 };
 
-/** The question viewers answer in the comments. */
+/** The question viewers answer in the comments. Nothing right of x = 940: TikTok's buttons sit there. */
 const EndCard: React.FC<{t: number}> = ({t}) => {
   const q = at('so');
   if (t < q || t > END - 0.7) return null;
@@ -59,13 +59,13 @@ const EndCard: React.FC<{t: number}> = ({t}) => {
         <span style={{...heavy(94, 76), color: '#fff', ...outline(18), ...pop(q)}}>SO DO YOU...</span>
       </div>
       <Pick t={t} t0={at('run')} word="RUN" sub="it runs too" color={YELLOW} style={{top: 1160, left: 40, width: 420, textAlign: 'center'}} />
-      <div style={{position: 'absolute', top: 1196, left: 450, width: 130, textAlign: 'center'}}>
+      <div style={{position: 'absolute', top: 1196, left: 392, width: 130, textAlign: 'center'}}>
         <span style={{...heavy(64, 82), color: '#fff', ...outline(14), ...pop(at('still'))}}>OR</span>
       </div>
-      <Pick t={t} t0={at('still') + 0.2} word={'STAND\nSTILL'} sub="it’s right behind you" color={BLUE} style={{top: 1100, left: 560, width: 500, textAlign: 'center'}} />
+      <Pick t={t} t0={at('still') + 0.2} word={'STAND\nSTILL'} sub="it’s right behind you" color={BLUE} style={{top: 1100, left: 485, width: 500, textAlign: 'center'}} />
       {t > c ? (
         <div style={row(1432, {transform: `scale(${(0.8 + 0.2 * k) * (1 + beat)})`, opacity: clamp(k * 2)})}>
-          <span style={{...heavy(118, 80), color: '#fff', ...outline(20)}}>
+          <span style={{...heavy(112, 80), color: '#fff', ...outline(20)}}>
             COMMENT <span style={{color: YELLOW}}>ONE</span>
           </span>
         </div>

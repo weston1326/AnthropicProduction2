@@ -56,7 +56,7 @@ YouTube title: Motion Detected: Basement. You Don't Have One.
 
 ## Rebuild
 
-The render takes about 20 minutes in a cloud session when it is split into three parts that run together.
+The render takes about 20 minutes in a cloud session when it is split into three parts that run together. The rate cap (8M) matters: without it the grain in the camera shots pushes the file over GitHub's 100 MB limit.
 
 ```bash
 npm install
@@ -67,7 +67,7 @@ python3 scripts/mix5.py
 ```
 
 ```bash
-npx remotion render Basement out/05-no-basement.mp4 --crf=25 --audio-bitrate=320k
+npx remotion render Basement out/05-no-basement.mp4 --crf=25 --max-rate=8M --buffer-size=16M --audio-bitrate=320k
 ```
 
 ```bash
