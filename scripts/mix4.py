@@ -33,7 +33,7 @@ for c in CUES.values():
     cut = lambda x: x[int(c['in'] * SR) : int(c['out'] * SR)]
     if c.get('fx') == 'whisper':  # him: no room around it, so it is inside your head, with something larger underneath
         say(filt(cut(load(c['src'])), 130, 6000), c['at'], -17)
-        say(cut(load(c['src'], 'rubberband=pitch=0.55:formant=shifted')), c['at'], -25)
+        say(filt(cut(load(c['src'], 'rubberband=pitch=0.55:formant=shifted')), None, 400), c['at'], -23)  # bass only: any higher and it hides the word "Keep"
         continue
     x = colour(cut(load(c['src'], TONE)), None)
     say(x, c['at'], -17.5 + LIFT.get(c['id'], 0) + np.clip(-3 - phone(x), 0, 3))  # a phone speaker cannot follow a line that is all chest

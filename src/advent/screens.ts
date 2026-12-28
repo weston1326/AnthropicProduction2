@@ -1,6 +1,6 @@
 import {F, H, W, type Phone} from '../three/phone';
 import {eout, hit, ss} from '../three/util';
-import {calls, click, opens, storyClock, tap} from './timeline';
+import {calls, click, storyClock, tap} from './timeline';
 
 type Picture = HTMLCanvasElement;
 

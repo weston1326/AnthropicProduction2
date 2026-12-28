@@ -242,7 +242,7 @@ const running = (t: number): Pose => {
   };
 };
 /** The street at night. Nobody is ever on it but you. */
-const street = (s: Stage, t: number, z: number, o: {lamp?: number; aim?: V3; angle?: number; moon?: number; beam?: number} = {}) => {
+const street = (s: Stage, z: number, o: {lamp?: number; aim?: V3; angle?: number; moon?: number; beam?: number} = {}) => {
   const p = props(s);
   p.road.visible = p.street.visible = true;
   p.wild.visible = p.pane.visible = false;
@@ -608,7 +608,7 @@ const raw: Shot[] = [
       return {pos: v(XS - 0.25, 3.35, 5.6), look: v(XS + lerp(-0.9, 0.5, k), 0.9, -9), fov: lerp(44, 40, k), focus: 12, blur: 9, shake: 0.5};
     },
     set: (t, s) => {
-      const p = street(s, t, -9);
+      const p = street(s, -9);
       p.pane.visible = true;
       p.pane.position.set(-0.3, 3.3, 4.75);
       p.trail(0, 0);
@@ -775,7 +775,7 @@ const raw: Shot[] = [
     enter: 'push',
     cam: (t) => ({pos: v(XS + 0.32, 0.82, dash(t) + 1.75 + 0.2 * Math.sin(t * 3)), look: v(XS, 0.98, dash(t)), fov: 50, focus: 1.6, blur: 14, shake: 3.2, roll: 0.05 * Math.sin(t * 5)}),
     set: (t, s) => {
-      const p = street(s, t, dash(t), {beam: 0.02});
+      const p = street(s, dash(t), {beam: 0.02});
       p.trail(-30, dash(t) - 0.3, 0, 0.62, 0.5);
       s.kid.pose(running(t));
       const g = s.kid.grips[1];
@@ -803,7 +803,7 @@ const raw: Shot[] = [
     set: (t, s) => {
       const f = picture(s, 'face', 512, 1030, () => ({...roadCam(s, 22), fov: 36}), () => road(s, t, 22, {eyes: {size: 0.15}}));
       s.reset(t);
-      const p = street(s, t, -5.6, {lamp: 0.42, aim: v(XS - 0.9, 0, -7), angle: 0.85, moon: 1.5, beam: 0.02});
+      const p = street(s, -5.6, {lamp: 0.42, aim: v(XS - 0.9, 0, -7), angle: 0.85, moon: 1.5, beam: 0.02});
       s.spot({from: v(XS + 2.6, 2.4, -1.6), to: v(XS, 0.8, -5.6), color: '#a9c4ff', power: 26, angle: 0.4, soft: 1, radius: 6});
       p.trail(-46, -5.75, 0, 0.75, 0.55);
       const turn = ss(51.5, 51.9, t);

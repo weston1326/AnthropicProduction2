@@ -117,7 +117,7 @@ const EndCard: React.FC<{t: number}> = ({t}) => {
   return (
     <AbsoluteFill style={{opacity: 1 - ss(END - 0.75, END - 0.45, t)}}>
       <Pick t={t} t0={at('openit') + 0.2} word="OPEN" sub="let him out" color={YELLOW} style={{...plate, top: 1095, left: 30}} />
-      <Pick t={t} t0={at('drop') + 0.2} word="DROP" sub="break rule 3" color={BLUE} style={{...plate, top: 1095, left: 640}} />
+      <Pick t={t} t0={at('drop') + 0.2} word="DROP" sub="break rule 3" color={BLUE} style={{...plate, top: 1095, left: 595}} />
       {t > c ? (
         <div style={row(1310, {transform: `scale(${(0.8 + 0.2 * k) * (1 + beat)})`, opacity: clamp(k * 2)})}>
           <span style={{...heavy(118, 80), color: '#fff', ...outline(20)}}>
