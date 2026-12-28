@@ -138,7 +138,7 @@ const leftFov = (t: number) => lerp(45, 43, ss(44.25, 46.4, t));
 // ---------------------------------------------------------------- the one with Dad's voice
 
 /** Feet that land on the beat while the body goes from `a` to `b`. */
-const walk = (t: number, beats: number[], a: V3, b: V3, half = 0.085): Pick<Pose, 'at' | 'yaw' | 'foot'> => {
+export const walk = (t: number, beats: number[], a: V3, b: V3, half = 0.085): Pick<Pose, 'at' | 'yaw' | 'foot'> => {
   const d = b.clone().sub(a);
   const step = d.length() / (beats.length - 1);
   const lift = [0, 0];

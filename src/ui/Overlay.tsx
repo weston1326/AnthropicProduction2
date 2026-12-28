@@ -37,7 +37,7 @@ export const Captions: React.FC<{t: number; list: Cap[]}> = ({t, list}) => {
     <div style={row(1232, {transform: `translateY(${(1 - k) * 26}px) scale(${0.84 + 0.16 * k})`, opacity: clamp(k * 3)})}>
       <span style={{...heavy(long ? 88 : 106), color: '#fff', ...outline(18)}}>
         {parts(c.text).map((p, i) => (
-          <span key={i} style={{color: p.key ? YELLOW : '#fff', display: 'inline-block', whiteSpace: 'pre', transform: p.key ? `scale(${1 + 0.13 * hit(c.t0, t, 0.09)})` : undefined}}>
+          <span key={i} style={{color: p.key ? YELLOW : '#fff', display: 'inline-block', whiteSpace: 'pre', transform: p.key ? `scale(${1 + Math.min(0.13, 0.8 / p.text.length) * hit(c.t0, t, 0.09)})` : undefined}}>
             {p.text}
           </span>
         ))}

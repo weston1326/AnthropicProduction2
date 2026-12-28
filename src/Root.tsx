@@ -4,6 +4,9 @@ import {Film} from './Film';
 import {CoverText as CoverText3, Overlay as Overlay3} from './flight/Overlay';
 import {COVER as COVER3, SHOTS as SHOTS3} from './flight/shots';
 import {TOTAL as TOTAL3} from './flight/timeline';
+import {CoverText as CoverText6, Overlay as Overlay6} from './mirror/Overlay';
+import {COVER as COVER6, SHOTS as SHOTS6} from './mirror/shots';
+import {TOTAL as TOTAL6} from './mirror/timeline';
 import {CoverText as CoverText2, Overlay as Overlay2} from './night2/Overlay';
 import {COVER as COVER2, SHOTS as SHOTS2} from './night2/shots';
 import {TOTAL as TOTAL2} from './night2/timeline';
@@ -56,6 +59,21 @@ const FlightCover: React.FC = () => (
   </AbsoluteFill>
 );
 
+const Mirror: React.FC<{q: number}> = ({q}) => (
+  <AbsoluteFill>
+    <Film q={q} shots={SHOTS6} />
+    <Overlay6 />
+    <Html5Audio src={staticFile('audio/one-second-late.mp3')} />
+  </AbsoluteFill>
+);
+const cover6 = [COVER6];
+const MirrorCover: React.FC = () => (
+  <AbsoluteFill>
+    <Film q={1} shots={cover6} />
+    <CoverText6 />
+  </AbsoluteFill>
+);
+
 export const Root: React.FC = () => (
   <>
     <Composition id="Video" component={Video} durationInFrames={TOTAL} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
@@ -64,5 +82,7 @@ export const Root: React.FC = () => (
     <Still id="Night2Cover" component={Night2Cover} width={1080} height={1920} />
     <Composition id="Flight" component={Flight} durationInFrames={TOTAL3} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
     <Still id="FlightCover" component={FlightCover} width={1080} height={1920} />
+    <Composition id="Mirror" component={Mirror} durationInFrames={TOTAL6} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
+    <Still id="MirrorCover" component={MirrorCover} width={1080} height={1920} />
   </>
 );
