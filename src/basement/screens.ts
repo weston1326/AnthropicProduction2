@@ -73,7 +73,7 @@ export const alert = (p: Phone, t: number, room: string, t0: number, t1: number,
     const x = 72 + g.measureText('Room: ').width;
     const kr = eout(t1, t1 + 0.12, t);
     if (kr > 0) {
-      g.font = F(104, 700);
+      g.font = F(90, 700);
       const w = g.measureText(room).width;
       g.save();
       g.translate(x + w / 2, 382);
@@ -82,12 +82,12 @@ export const alert = (p: Phone, t: number, room: string, t0: number, t1: number,
       if (red) {
         g.fillStyle = RED;
         g.beginPath();
-        g.roundRect(-w / 2 - 22, -62, w + 44, 124, 26);
+        g.roundRect(-w / 2 - 20, -54, w + 40, 108, 24);
         g.fill();
       }
       g.fillStyle = red ? '#fff' : RED;
       g.textAlign = 'center';
-      g.fillText(room, 0, 38);
+      g.fillText(room, 0, 33);
       g.restore();
     }
     g.restore();

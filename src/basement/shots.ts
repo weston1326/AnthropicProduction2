@@ -338,7 +338,7 @@ export const SHOTS: Shot[] = [
       const turn = ss(5.75, 6.2, t);
       h.thumb.rotation.z = -1.57 * eout(bolt - 0.12, bolt, t);
       h.ceilingLight.color.set('#ffd9a0').multiplyScalar(5);
-      s.spot({from: hall(0, 2.38, -3.1), to: hall(0, 0, -3.1), color: '#ffd3a0', power: 26, angle: 1.35, soft: 0.6, near: 0.12, beam: 0.05, radius: 6});
+      s.spot({from: hall(0, 2.38, -3.1), to: hall(0, 0, -3.1), color: '#ffd3a0', power: 26, angle: 1.1, soft: 0.6, near: 0.12, beam: 0.05, radius: 6, bias: 0.045});
       s.ambient('#ffe0bd', '#3a2c20', 0.12);
       s.spot({from: hall(-1.0, 1.9, 1.6), to: hall(0.2, 1.5, 0), color: COOL, power: 2.4, angle: 0.8, soft: 1, radius: 8});
       const p: Pose = {at: hall(-0.02, 0, -3.72).toArray(), yaw: Math.PI - 1.2 * turn, lean: 0.12, curve: 0.8, head: [0, 0.2, 0], R: {world: true, to: mix(hall(-0.34, 1.23, -4.12), hall(-0.2, 0.8, -3.6), turn).toArray(), dir: [-0.2, 0, -1], palm: [1, 0, 0], curl: 0.7}, eyes: TIRED};
@@ -639,7 +639,7 @@ export const SHOTS: Shot[] = [
     t0: 42.4,
     enter: 'whipR',
     exit: 'whipR',
-    cam: (t) => ({pos: inside(lerp(0.1, 0.4, ss(42.4, 45.3, t)), 0.3, 6.9), look: inside(lerp(0.1, 0.4, ss(42.4, 45.3, t)), 0.1, 0.45), fov: 45, focus: inside(0.3, 0, 0.45), blur: 5, shake: 0.5}),
+    cam: (t) => ({pos: inside(lerp(0.1, 0.4, ss(42.4, 45.3, t)), 0.38, 6.9), look: inside(lerp(0.1, 0.4, ss(42.4, 45.3, t)), 0.18, 0.45), fov: 45, focus: inside(0.3, 0, 0.45), blur: 5, shake: 0.5}),
     set: (t, s) => {
       const h = begin(s, 'room', 'cellar');
       h.front.visible = false;
@@ -673,9 +673,9 @@ export const SHOTS: Shot[] = [
     // Rule 2.
     t0: 45.3,
     enter: 'whipR',
-    cam: (t) => onWall(lerp(-0.66, 0.36, ss(45.5, 46.9, t)), 1.02, lerp(1.0, 0.88, ss(45.4, 48, t)), lerp(-0.42, -0.2, ss(45.4, 48, t))),
+    cam: (t) => onWall(lerp(-0.5, 0.45, ss(45.3, 47.3, t)), 0.88, lerp(1.0, 0.92, ss(45.4, 48, t)), lerp(-0.42, -0.2, ss(45.4, 48, t))),
     set: (t, s) => {
-      chalk(s, t, lerp(-0.5, 0.42, ss(45.45, 46.75, t)), 1.02, 1.3);
+      chalk(s, t, lerp(-0.4, 0.48, ss(45.3, 47.15, t)), 1.02, 1.3);
       return {exposure: 1.3};
     },
   },
@@ -839,10 +839,14 @@ export const SHOTS: Shot[] = [
       const h = rainy(s, t, {window: 0.16, street: 1.1});
       const breathe = 0.01 * Math.sin(t * 2.2);
       h.man.shade(0.35);
-      const p: Pose = {at: outside(0.2, 0.28, -0.42).toArray(), yaw: -0.05, lean: 0.03, L: {to: [0.09, 1.02, 0.26], curl: 0.8}, R: {to: [-0.09, 1.02, 0.26], curl: 0.8}, eyes: {...FEAR, size: 0.2, open: 1.1 * blink(t, 71.2, 73.4), x: 0.5 * n1(t * 0.9, 5)}};
-      p.head = facing(h.man, p, outside(0.4, 1.7, 4));
-      h.man.pose(p);
-      const q: Pose = {at: outside(-0.16, 0.12, -0.82).toArray(), yaw: 0.02, lean: 0.12 + breathe, curve: 0.9, L: {world: true, to: outside(0.1, 1.6, -0.5).toArray(), dir: [0.5, -0.5, 0.6], palm: [0, -1, 0], curl: 0.4, spread: 0.25, pole: [1, 0.4, -0.3]}, eyes: {...PIN, glow: 1.8}};
+      const phone = outside(0.2, 1.4, -0.12);
+      s.phone.group.visible = true;
+      s.phone.group.position.copy(phone);
+      s.phone.group.lookAt(outside(0.2, 1.75, -0.42));
+      viewer(s.phone, t, 'Bedroom');
+      const man = outside(0.2, 0.28, -0.42);
+      standing(h, man, -0.05, outside(0.4, 1.7, 4), {phone, eyes: {size: 0.2, open: 1.1 * blink(t, 71.2, 73.4), x: 0.5 * n1(t * 0.9, 5)}, extra: {at: man.toArray(), lean: 0.03}});
+      const q: Pose = {at: outside(-0.16, 0.12, -0.82).toArray(), yaw: 0.02, lean: 0.12 + breathe, curve: 0.9, L: {world: true, to: outside(0.1, 1.785, -0.55).toArray(), dir: [0.02, -0.22, 1], palm: [0, -1, -0.3], curl: [0.2, 0.25, 0.2, 0.25, 0.3], spread: 0.26, pole: [1, 0.6, -0.3]}, eyes: {...PIN, glow: 1.8}};
       q.head = facing(h.it, q, mix(outside(0.25, 1.7, 0.3), outside(0.5, 1.6, 4), ss(74.6, 74.9, t)), 0.16);
       h.it.shade(0.35);
       h.it.pose(q);
