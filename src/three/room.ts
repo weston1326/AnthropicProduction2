@@ -45,7 +45,7 @@ export const fairyLights = (pts: THREE.Vector3[], n: number, seed: number, size 
 };
 
 /** A duvet over the bed. `top` is where its upper edge lies, `body` how much of a sleeper it covers. */
-const duvet = (top: number, body: number, seed: number) => {
+export const duvet = (top: number, body: number, seed: number) => {
   const NX = 96;
   const NZ = 120;
   const half = BED.w / 2;

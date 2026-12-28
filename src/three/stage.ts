@@ -183,7 +183,7 @@ export class Stage {
     return {look, pos: f.head.localToWorld(v(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, f.b.head[2] * 0.8 + Math.cos(yaw) * Math.cos(pitch) * d))};
   }
 
-  private reset(t: number) {
+  reset(t: number) {
     const {room, xmas, phone} = this;
     this.nextSpot = this.nextPoint = 0;
     this.beams = [];
