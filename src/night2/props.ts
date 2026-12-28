@@ -119,6 +119,33 @@ const street = () =>
   });
 
 
+export const wreath = () => {
+  const g = new THREE.Group();
+  const R = rng(71);
+  const needle = new THREE.InstancedMesh(new THREE.ConeGeometry(0.011, 0.085, 5), std({color: '#fff', roughness: 1}), 420);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  for (let i = 0; i < 420; i++) {
+    const a = R() * Math.PI * 2;
+    const o = v(Math.cos(a), Math.sin(a), 0);
+    const d = o.clone().multiplyScalar(R() - 0.5).add(v(-Math.sin(a), Math.cos(a), (R() - 0.2) * 0.9)).normalize();
+    q.setFromUnitVectors(v(0, 1, 0), d);
+    needle.setMatrixAt(i, m.compose(o.multiplyScalar(0.16 + (R() - 0.5) * 0.05).add(v(0, 0, 0.02 + R() * 0.03)), q, v(1, 1, 1)));
+    needle.setColorAt(i, new THREE.Color().setHSL(0.34 + R() * 0.05, 0.4, 0.09 + R() * 0.1));
+  }
+  needle.castShadow = true;
+  g.add(needle);
+  const red = std({color: '#b3201b', roughness: 0.4});
+  for (const k of [-1, 1]) {
+    const loop = mesh(new THREE.TorusGeometry(0.036, 0.011, 8, 22), red, g, [k * 0.036, -0.16, 0.07]);
+    loop.scale.set(1.2, 0.8, 1.4);
+    loop.rotation.z = k * 0.5;
+    const tail = mesh(rbox(0.022, 0.11, 0.006, 0.002), red, g, [k * 0.024, -0.22, 0.066]);
+    tail.rotation.z = k * 0.28;
+  }
+  return g;
+};
+
 export class Props {
   /** Slats, mattress ticking and the note, seen from the floor. */
   readonly under = new THREE.Group();
@@ -190,32 +217,10 @@ export class Props {
     this.front = swingDoor(std({color: '#6e1f1c', roughness: 0.42, bumpMap: T.grime(24, 6, [1, 2]), bumpScale: 0.25}), std({color: '#b08a4a', roughness: 0.28, metalness: 0.9, envMap: env, envMapIntensity: 0.7}), 0.92, 2.045);
     this.front.position.set(0.465, 0.012, -0.02);
     p.add(this.front);
-    const wreath = new THREE.Group();
-    wreath.position.set(-0.46, 1.5, -0.045);
-    wreath.rotation.y = Math.PI;
-    this.front.add(wreath);
-    const R = rng(71);
-    const needle = new THREE.InstancedMesh(new THREE.ConeGeometry(0.011, 0.085, 5), std({color: '#fff', roughness: 1}), 420);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    for (let i = 0; i < 420; i++) {
-      const a = R() * Math.PI * 2;
-      const o = v(Math.cos(a), Math.sin(a), 0);
-      const d = o.clone().multiplyScalar(R() - 0.5).add(v(-Math.sin(a), Math.cos(a), (R() - 0.2) * 0.9)).normalize();
-      q.setFromUnitVectors(v(0, 1, 0), d);
-      needle.setMatrixAt(i, m.compose(o.multiplyScalar(0.16 + (R() - 0.5) * 0.05).add(v(0, 0, 0.02 + R() * 0.03)), q, v(1, 1, 1)));
-      needle.setColorAt(i, new THREE.Color().setHSL(0.34 + R() * 0.05, 0.4, 0.09 + R() * 0.1));
-    }
-    needle.castShadow = true;
-    wreath.add(needle);
-    const red = std({color: '#b3201b', roughness: 0.4});
-    for (const k of [-1, 1]) {
-      const loop = mesh(new THREE.TorusGeometry(0.036, 0.011, 8, 22), red, wreath, [k * 0.036, -0.16, 0.07]);
-      loop.scale.set(1.2, 0.8, 1.4);
-      loop.rotation.z = k * 0.5;
-      const tail = mesh(rbox(0.022, 0.11, 0.006, 0.002), red, wreath, [k * 0.024, -0.22, 0.066]);
-      tail.rotation.z = k * 0.28;
-    }
+    const ring = wreath();
+    ring.position.set(-0.46, 1.5, -0.045);
+    ring.rotation.y = Math.PI;
+    this.front.add(ring);
     this.garland = fairyLights([v(-0.6, 0.35, 0.09), v(-0.6, 1.2, 0.1), v(-0.6, 2.12, 0.1), v(0, 2.2, 0.11), v(0.6, 2.12, 0.1), v(0.6, 1.2, 0.1), v(0.6, 0.35, 0.09)], 46, 12, 0.013);
     p.add(this.garland.group);
     const rug = mesh(rbox(0.8, 0.02, 0.5, 0.008), std({color: '#4a3722', roughness: 1}), p, [0, 0.01, 0.42]);

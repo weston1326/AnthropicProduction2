@@ -128,56 +128,34 @@ export class Phone {
   }
 
   private chat(t: number) {
-    const {g} = this;
-    g.fillStyle = '#0e131b';
-    g.fillRect(0, 110, W, 170);
-    g.fillStyle = '#33465f';
-    g.beginPath();
-    g.arc(116, 195, 54, 0, 7);
-    g.fill();
-    g.fillStyle = '#dfe8f5';
-    g.font = F(52, 700);
-    g.textAlign = 'center';
-    g.fillText('M', 116, 214);
-    g.textAlign = 'left';
-    g.font = F(54, 700);
-    g.fillText('Max', 196, 190);
-    g.fillStyle = '#7d8a9c';
-    g.font = F(36);
-    g.fillText('Active 2m ago', 196, 240);
-    const items: [string, boolean, string, number][] = [
+    this.thread('Max', 'M', 'Active 2m ago', [
       ['what did u get??', false, '3:09 AM', 0],
       ['A PHONE', true, '', 0],
       ['it types what ppl say', true, '', 0],
       ['so u can hear now??', false, '3:12 AM', 0],
       ['i can READ now lol', true, 'Seen 3:13 AM', 0],
       ['go to sleep dude', false, '3:14 AM', 19.3],
-    ];
+    ], t);
+    const n0 = at('notif') - 0.52;
+    if (t > n0) this.banner(eout(n0, n0 + 0.28, t, 4), 'LIVE LISTEN', 'Your dad is talking', '31 ft away · tap to read', (y) => this.mic(118, y, 60, BLUE));
+  }
+
+  /** A chat with one person: text, whether it is yours, the small line under it, and when it arrives. Returns where the next thing goes. */
+  thread(name: string, initial: string, active: string, items: [string, boolean, string, number][], t: number) {
+    const {g} = this;
+    g.fillStyle = '#0e131b';
+    g.fillRect(0, 110, W, 170);
+    this.face(116, 195, 54, initial);
+    g.textAlign = 'left';
+    g.font = F(54, 700);
+    g.fillText(name, 196, 190);
+    g.fillStyle = '#7d8a9c';
+    g.font = F(36);
+    g.fillText(active, 196, 240);
     let y = 350;
     for (const [text, mine, meta, t0] of items) {
       if (t < t0) break;
-      const k = t0 ? eout(t0, t0 + 0.25, t) : 1;
-      const lines = this.wrap(text, F(58, 500), 560);
-      const bw = Math.max(...lines.map((l) => g.measureText(l).width)) + 76;
-      const bh = lines.length * 70 + 48;
-      const x = mine ? W - 44 - bw : 44;
-      g.globalAlpha = k;
-      g.fillStyle = mine ? '#1f6fe0' : '#222a35';
-      g.beginPath();
-      g.roundRect(x, y + (1 - k) * 40, bw, bh, 40);
-      g.fill();
-      g.fillStyle = '#f3f7fd';
-      lines.forEach((l, i) => g.fillText(l, x + 38, y + (1 - k) * 40 + 70 + i * 70));
-      y += bh + 14;
-      if (meta) {
-        g.fillStyle = '#76839a';
-        g.font = F(32);
-        g.textAlign = mine ? 'right' : 'left';
-        g.fillText(meta, mine ? W - 54 : 56, y + 28);
-        g.textAlign = 'left';
-        y += 58;
-      }
-      g.globalAlpha = 1;
+      y = this.bubble(text, mine, meta, y, t0 ? eout(t0, t0 + 0.25, t) : 1);
     }
     g.fillStyle = '#141a23';
     g.beginPath();
@@ -186,33 +164,75 @@ export class Phone {
     g.fillStyle = '#5e6b7e';
     g.font = F(44);
     g.fillText('Message', 92, H - 122);
-    // notification drops in
-    const n0 = at('notif') - 0.52;
-    if (t > n0) {
-      const k = eout(n0, n0 + 0.28, t, 4);
-      const yy = -330 + k * 372;
-      g.save();
-      g.shadowColor = 'rgba(0,0,0,.8)';
-      g.shadowBlur = 60;
-      g.fillStyle = '#28323f';
-      g.beginPath();
-      g.roundRect(26, yy, W - 52, 268, 56);
-      g.fill();
-      g.restore();
-      this.mic(118, yy + 134, 60, BLUE);
-      g.fillStyle = '#93a6bf';
-      g.font = F(38, 600);
-      g.fillText('LIVE LISTEN', 212, yy + 78);
-      g.textAlign = 'right';
-      g.fillText('now', W - 70, yy + 78);
+    return y;
+  }
+
+  /** A round contact picture with one letter. */
+  face(x: number, y: number, r: number, initial: string) {
+    const {g} = this;
+    g.fillStyle = '#33465f';
+    g.beginPath();
+    g.arc(x, y, r, 0, 7);
+    g.fill();
+    g.fillStyle = '#dfe8f5';
+    g.font = F(52, 700);
+    g.textAlign = 'center';
+    g.fillText(initial, x, y + 19);
+    g.textAlign = 'left';
+  }
+
+  /** One message; `k` 0..1 slides it in. */
+  bubble(text: string, mine: boolean, meta: string, y: number, k: number) {
+    const {g} = this;
+    const lines = this.wrap(text, F(58, 500), 560);
+    const bw = Math.max(...lines.map((l) => g.measureText(l).width)) + 76;
+    const bh = lines.length * 70 + 48;
+    const x = mine ? W - 44 - bw : 44;
+    g.globalAlpha = k;
+    g.fillStyle = mine ? '#1f6fe0' : '#222a35';
+    g.beginPath();
+    g.roundRect(x, y + (1 - k) * 40, bw, bh, 40);
+    g.fill();
+    g.fillStyle = '#f3f7fd';
+    lines.forEach((l, i) => g.fillText(l, x + 38, y + (1 - k) * 40 + 70 + i * 70));
+    y += bh + 14;
+    if (meta) {
+      g.fillStyle = '#76839a';
+      g.font = F(32);
+      g.textAlign = mine ? 'right' : 'left';
+      g.fillText(meta, mine ? W - 54 : 56, y + 28);
       g.textAlign = 'left';
-      g.fillStyle = '#ffffff';
-      g.font = F(62, 700);
-      g.fillText('Your dad is talking', 212, yy + 154);
-      g.fillStyle = '#c4d2e4';
-      g.font = F(46, 500);
-      g.fillText('31 ft away · tap to read', 212, yy + 218);
+      y += 58;
     }
+    g.globalAlpha = 1;
+    return y;
+  }
+
+  /** A notification that drops in from the top; `k` 0..1. `icon` draws at x 118 and the height it is given. */
+  banner(k: number, app: string, title: string, text: string, icon: (y: number) => void) {
+    const {g} = this;
+    const yy = -330 + k * 372;
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,.8)';
+    g.shadowBlur = 60;
+    g.fillStyle = '#28323f';
+    g.beginPath();
+    g.roundRect(26, yy, W - 52, 268, 56);
+    g.fill();
+    g.restore();
+    icon(yy + 134);
+    g.fillStyle = '#93a6bf';
+    g.font = F(38, 600);
+    g.fillText(app, 212, yy + 78);
+    g.textAlign = 'right';
+    g.fillText('now', W - 70, yy + 78);
+    g.textAlign = 'left';
+    g.fillStyle = '#ffffff';
+    g.font = F(62, 700);
+    g.fillText(title, 212, yy + 154);
+    g.fillStyle = '#c4d2e4';
+    g.font = F(46, 500);
+    g.fillText(text, 212, yy + 218);
   }
 
   private mic(x: number, y: number, r: number, color: string) {

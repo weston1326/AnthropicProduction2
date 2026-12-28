@@ -60,7 +60,7 @@ const bedQuat = (prop: number) => {
   const front = v(0, Math.cos(prop), -Math.sin(prop));
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(v(-1, 0, 0), up, front));
 };
-const inBed = (extra: Partial<Pose> = {}, prop = 0.44): Pose => ({
+export const inBed = (extra: Partial<Pose> = {}, prop = 0.44): Pose => ({
   at: [PILLOW.x, PILLOW.y, PILLOW.z],
   yaw: 0,
   quat: bedQuat(prop),
@@ -108,8 +108,8 @@ export const inHand = (s: Stage, t: number, screen: Screen | null, eye: V3, to: 
   s.phone.screen.color.setScalar(1.25);
   s.point({at: p.clone().addScaledVector(f, -0.09), color: tint, power: 0.012});
 };
-const povEye = v(BED.x + 0.02, 1.0, 1.72);
-const povDoor = v(0.72, 0.62, -2.25);
+export const povEye = v(BED.x + 0.02, 1.0, 1.72);
+export const povDoor = v(0.72, 0.62, -2.25);
 const pov = (t: number, near: number, focusDoor = 0): Cam => {
   const f = povDoor.clone().sub(povEye).normalize();
   return {pos: povEye.clone().add(v(0, thump(t) * 0.0016, 0)), look: povDoor, fov: near, focus: lerp(0.2, 3.9, focusDoor), blur: 40, shake: 0.12, roll: thump(t) * 0.006};

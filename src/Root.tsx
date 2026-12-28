@@ -1,5 +1,8 @@
 import React from 'react';
 import {AbsoluteFill, Composition, Html5Audio, staticFile, Still} from 'remotion';
+import {CoverText as CoverText4, Overlay as Overlay4} from './advent/Overlay';
+import {COVER as COVER4, SHOTS as SHOTS4} from './advent/shots';
+import {TOTAL as TOTAL4} from './advent/timeline';
 import {Film} from './Film';
 import {CoverText as CoverText3, Overlay as Overlay3} from './flight/Overlay';
 import {COVER as COVER3, SHOTS as SHOTS3} from './flight/shots';
@@ -56,6 +59,21 @@ const FlightCover: React.FC = () => (
   </AbsoluteFill>
 );
 
+const Advent: React.FC<{q: number}> = ({q}) => (
+  <AbsoluteFill>
+    <Film q={q} shots={SHOTS4} />
+    <Overlay4 />
+    <Html5Audio src={staticFile('audio/one-door-a-day.mp3')} />
+  </AbsoluteFill>
+);
+const cover4 = [COVER4];
+const AdventCover: React.FC = () => (
+  <AbsoluteFill>
+    <Film q={1} shots={cover4} />
+    <CoverText4 />
+  </AbsoluteFill>
+);
+
 export const Root: React.FC = () => (
   <>
     <Composition id="Video" component={Video} durationInFrames={TOTAL} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
@@ -64,5 +82,7 @@ export const Root: React.FC = () => (
     <Still id="Night2Cover" component={Night2Cover} width={1080} height={1920} />
     <Composition id="Flight" component={Flight} durationInFrames={TOTAL3} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
     <Still id="FlightCover" component={FlightCover} width={1080} height={1920} />
+    <Composition id="Advent" component={Advent} durationInFrames={TOTAL4} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
+    <Still id="AdventCover" component={AdventCover} width={1080} height={1920} />
   </>
 );

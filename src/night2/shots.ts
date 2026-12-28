@@ -11,7 +11,7 @@ type P3 = [number, number, number];
 const yawed = (a: number) => new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), a);
 
 /** Head angles that make a figure turned by `q` look along `dir`, with its crown toward `up`. */
-const gaze = (q: THREE.Quaternion, dir: V3, up: V3 = v(0, 1, 0)): P3 => {
+export const gaze = (q: THREE.Quaternion, dir: V3, up: V3 = v(0, 1, 0)): P3 => {
   const inv = q.clone().invert();
   const z = dir.clone().normalize().applyQuaternion(inv);
   const x = v().crossVectors(up.clone().applyQuaternion(inv), z).normalize();
@@ -51,7 +51,7 @@ const night = (s: Stage, t: number, o: {moon?: number; amb?: number; hall?: numb
   return p;
 };
 /** Phone light on someone's face. */
-const glow = (s: Stage, from: V3, to: V3, k = 1, color = COOL) => s.spot({from, to, color, power: 0.2 * k, angle: 1.1, soft: 0.9, near: 0.02, radius: 6, bias: 0.025});
+export const glow = (s: Stage, from: V3, to: V3, k = 1, color = COOL) => s.spot({from, to, color, power: 0.2 * k, angle: 1.1, soft: 0.9, near: 0.02, radius: 6, bias: 0.025});
 
 // ---------------------------------------------------------------- cameras
 
@@ -81,7 +81,7 @@ const page = (w: number, x: number, y: number, slant = 0.28): Cam => {
 const across = (k: number): Cam => ({pos: v(lerp(1.74, 1.62, k), 0.6, 1.16), look: v(-0.65, 0.83, 1.16), fov: 58, focus: 1.95, blur: 6, shake: 0.6});
 /** The front door, always from the same spot: your height, looking up. */
 const doorstep = (t: number, t0: number, t1: number): Cam => ({pos: v(X1 - 0.12, 1.02, lerp(2.5, 2.3, ss(t0, t1, t))), look: v(X1 + 0.02, 1.27, 0), fov: 42, focus: v(X1, 1.5, -0.1), blur: 12, shake: 0.5});
-const jolt = (t: number, beats: number[]) => beats.reduce((a, b) => a + hit(b, t, 0.08) * Math.sin((t - b) * 95), 0);
+export const jolt = (t: number, beats: number[]) => beats.reduce((a, b) => a + hit(b, t, 0.08) * Math.sin((t - b) * 95), 0);
 
 // ---------------------------------------------------------------- you
 
@@ -138,7 +138,7 @@ const leftFov = (t: number) => lerp(45, 43, ss(44.25, 46.4, t));
 // ---------------------------------------------------------------- the one with Dad's voice
 
 /** Feet that land on the beat while the body goes from `a` to `b`. */
-const walk = (t: number, beats: number[], a: V3, b: V3, half = 0.085): Pick<Pose, 'at' | 'yaw' | 'foot'> => {
+export const walk = (t: number, beats: number[], a: V3, b: V3, half = 0.085): Pick<Pose, 'at' | 'yaw' | 'foot'> => {
   const d = b.clone().sub(a);
   const step = d.length() / (beats.length - 1);
   const lift = [0, 0];

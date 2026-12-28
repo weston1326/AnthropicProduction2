@@ -183,7 +183,7 @@ export class Stage {
     return {look, pos: f.head.localToWorld(v(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, f.b.head[2] * 0.8 + Math.cos(yaw) * Math.cos(pitch) * d))};
   }
 
-  private reset(t: number) {
+  reset(t: number) {
     const {room, xmas, phone} = this;
     this.nextSpot = this.nextPoint = 0;
     this.beams = [];
@@ -258,8 +258,11 @@ export class Stage {
     const {shots} = this;
     let i = shots.length - 1;
     while (i > 0 && t < shots[i].t0 - 1e-4) i--;
-    const s = shots[i];
-    const end = shots[i + 1]?.t0 ?? 1e9;
+    this.shoot(shots[i], t, shots[i + 1]?.t0, frame);
+  }
+
+  /** Draws shot `s` at time `t`. `end` is when the next shot cuts in. */
+  shoot(s: Shot, t: number, end = 1e9, frame = 0) {
     this.reset(t);
     const look = {...LOOK, ...(s.set(t, this) ?? {})};
     const W = 0.13;
