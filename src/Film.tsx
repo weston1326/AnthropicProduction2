@@ -19,9 +19,9 @@ export const loadFonts = () =>
     }),
   ));
 
-/** The 3D picture. `q` lowers the internal resolution for quick looks. */
-export const Film: React.FC<{q: number; shots?: Shot[]}> = ({q, shots = SHOTS}) => {
-  const frame = useCurrentFrame();
+/** The 3D picture. `q` lowers the internal resolution for quick looks; `from` is the frame its shots start counting at. */
+export const Film: React.FC<{q: number; shots?: Shot[]; from?: number}> = ({q, shots = SHOTS, from = 0}) => {
+  const frame = useCurrentFrame() + from;
   const {width, height} = useVideoConfig();
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);

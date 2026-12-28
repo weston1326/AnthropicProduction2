@@ -6,7 +6,8 @@ import {blink} from '../three/shots';
 import type {Cam, Shot, Stage} from '../three/stage';
 import {clamp, ein, eout, hit, lerp, mix, n1, ss, v, V3} from '../three/util';
 import {Bath, bath, CORD, D, DOORMID, flip, H, next, pen, SIGN, W} from './bath';
-import {again, blinks, breath, crack, END, first, fling, flips, gone, hud, lag, lamps, late, miss, moves, off, pull, run, slam, tilt, turn, wave, write} from './timeline';
+import {COUNTER, diner, type Diner, FAR} from './diner';
+import {again, blinks, breath, crack, END, first, fling, flips, gone, hud, lag, lamps, late, miss, moves, off, open, pull, run, slam, START, stop, tap, tilt, turn, vest, wave, write} from './timeline';
 
 type P3 = [number, number, number];
 const WARM = '#ffe2bb';
@@ -31,7 +32,9 @@ const shift = (g: Grip, x: number, y: number, z = 0): Grip => ({...g, to: [g.to[
 
 // Right hands, in the space of the body they belong to.
 const SINK: Grip = {to: [-0.2, 0.9, 0.2], pole: [-1, -0.2, -0.5], dir: [0.12, -0.1, 1], palm: [0, -1, 0.05], curl: 0.3, spread: 0.2};
-const FACE: Grip = {to: [-0.068, 1.535, 0.318], pole: [-0.6, -1, 0.2], dir: [0.16, 1, 0.02], palm: [0.12, 0, -1], curl: 0.14, spread: 0.08};
+const TAP: Grip = {to: [-0.135, 1.0, 0.49], pole: [-1, -0.2, -0.3], dir: [0.22, -0.55, 0.8], palm: [0.1, -0.8, -0.55], curl: 0.75, spread: 0.16};
+const SOAP: Grip = {to: [-0.066, 0.936, 0.345], pole: [-1, -0.3, -0.4], dir: [0.78, -0.08, 0.62], palm: [0.05, -1, 0], curl: 0.55, spread: 0.05};
+const UNDER: Grip = {...SOAP, to: [-0.066, 0.889, 0.345], dir: [0.78, 0, 0.62], palm: [0.05, 1, 0.1], curl: 0.28};
 const WAVE: Grip = {to: [-0.25, 1.46, 0.33], pole: [-0.6, -1, -0.1], dir: [-0.05, 1, 0.05], palm: [0, 0, 1], curl: 0.08, spread: 0.24};
 const PANE: Grip = {to: [-0.26, 1.47, 0.612], pole: [-0.5, -1, 0], dir: [-0.02, 1, 0.02], palm: [0, 0, 1], curl: 0.02, spread: 0.3};
 const LOOK: Grip = {to: [-0.03, 1.38, 0.37], pole: [-0.8, -1, 0.1], dir: [-0.06, 1, 0.14], palm: [0.3, 0.05, -1], curl: 0.2, spread: 0.24};
@@ -43,23 +46,63 @@ const RUB: Grip = {to: [-0.05, 1.545, 0.25], pole: [-1, -0.5, 0.3], dir: [0.42, 
 const rise = (t: number, a: number, b: number) => ss(a, a + 0.3, t) * (1 - ss(b, b + 0.32, t));
 /** You at the mirror until it stops playing along. The other one does all of this exactly `late` seconds later. */
 const me = (t: number, o: Partial<Pose> = {}): Pose => {
-  const wash = 1 - ss(-0.42, 0.28, t);
+  const busy = 1 - ss(0.95, 1.55, t);
+  const down = 1 - ss(-1.3, -0.95, t);
+  const scared = ss(-1.1, -0.85, t) * busy;
+  const a = Math.min(t, stop) * 12; // your hands stop dead
   const up = Math.max(rise(t, wave, wave + 1.65), rise(t, again, again + 1.3));
   const sway = Math.sin((t - (t > 7 ? again : wave)) * 14);
   const rub = rise(t, wave + 4.0, wave + 4.95);
-  const scrub = 0.012 * Math.sin(t * 13);
   const hand = blend(SINK, {...shift(WAVE, 0.035 * sway, 0), dir: [-0.05 + 0.34 * sway, 1, 0.05]}, up);
+  const knob = shift(TAP, 0.012 * ss(tap - 0.03, tap + 0.1, t), 0);
   return {
     at: [0, 0, Z],
     yaw: Math.PI,
-    lean: 0.1 + 0.08 * wash + 0.008 * Math.sin(t * 1.9),
+    lean: 0.1 + 0.03 * busy + 0.008 * Math.sin(t * 1.9),
     curve: 0.6,
-    head: [0.05 * n1(t * 0.4, 12), 0.02 + 0.2 * wash + 0.1 * rub, 0.05 * n1(t * 0.35, 13) + 0.1 * rub],
-    R: blend(hand, shift(FACE, 0, scrub), wash),
-    L: left(blend(blend(SINK, shift(RUB, 0.01 * Math.cos(t * 15), 0.008 * Math.sin(t * 15)), rub), shift(FACE, 0, -scrub), wash)),
+    head: [0.05 * n1(t * 0.4, 12), 0.02 + 0.42 * down + 0.1 * rub, 0.05 * n1(t * 0.35, 13) + 0.1 * rub],
+    R: blend(blend(hand, knob, ss(tap - 0.45, tap - 0.12, t) * busy), shift(SOAP, 0.02 * Math.sin(a), 0.003 * Math.cos(2 * a), 0.016 * Math.cos(a)), ss(tap + 0.12, tap + 0.42, t) * busy),
+    L: left(blend(blend(SINK, shift(RUB, 0.01 * Math.cos(t * 15), 0.008 * Math.sin(t * 15)), rub), shift(UNDER, 0.02 * Math.sin(a), 0, -0.016 * Math.cos(a)), ss(tap - 0.1, tap + 0.3, t) * busy)),
     foot: FEET,
-    eyes: {size: 0.3, open: Math.max(0.02, Math.min(1 - wash * 1.6, blink(t, 1.75, 5.1), 1 - 0.62 * rub)), cut: lerp(1.5, 0.34, ss(wave + 3.6, wave + 4.0, t) * (1 - ss(again - 0.1, again + 0.3, t)))},
+    eyes: {size: lerp(0.3, 0.19, scared), open: Math.max(0.02, Math.min(blink(t, -1.55, 1.75, 5.1), 1 - 0.62 * rub)) * (1 + 0.14 * scared), cut: lerp(1.5, 0.34, ss(wave + 3.6, wave + 4.0, t) * (1 - ss(again - 0.1, again + 0.3, t)))},
     ...o,
+  };
+};
+/** Both taps. His is one second late too. */
+const washing = (b: Bath, t: number) => {
+  b.you.pose(me(t));
+  b.he.pose(flip(me(t - late)));
+  for (const [r, T] of [[b.yours, t], [b.his, t - late]] as const) r.water.set(t, ss(tap, tap + 0.14, T) * (1 - ss(1.0, 1.12, T)), T > tap + 0.3 ? 0.948 : 0.772);
+};
+
+// ---------------------------------------------------------------- Jim, after his shift
+
+const EDGE: Grip = {to: [-0.06, 1.13, 0.16], pole: [-1, -0.5, -0.2], dir: [0.42, 0.85, -0.12], palm: [0.25, 0, -1], curl: 0.9, spread: 0.06};
+const APART: Grip = {to: [-0.25, 1.17, 0.17], pole: [-1, -0.6, -0.1], dir: [0.25, 1, -0.1], palm: [0.7, 0, -1], curl: 0.95, spread: 0.06};
+const SHRUG: Grip = {to: [-0.3, 1.16, -0.02], pole: [-1, -0.6, -0.3], dir: [0.1, 0.9, -0.3], palm: [1, 0, -0.2], curl: 0.8, spread: 0.06};
+const BEHIND: Grip = {to: [-0.2, 0.92, -0.24], pole: [-1, 0, -0.5], dir: [0.05, -1, -0.15], palm: [0.5, 0, -1], curl: 0.5, spread: 0.1};
+const PULL: Grip = {to: [-0.36, 1.0, 0.02], pole: [-1, -0.1, -0.5], dir: [-0.1, -0.8, 0.5], palm: [1, 0, 0], curl: 1.3, spread: 0.02};
+const TOSS: Grip = {to: [-0.08, 1.42, 0.5], pole: [-1, -0.6, 0], dir: [0.1, 0.5, 1], palm: [0.4, -0.9, 0.3], curl: 1.3, spread: 0.1};
+const HANG: Grip = {to: [-0.17, 0.84, 0.04], pole: [-0.7, -0.4, -0.8], dir: [-0.05, -1, 0.1], palm: [1, 0, 0.2], curl: 0.35, spread: 0.1};
+/** Out of the vest and onto the counter with it. */
+const jim = (t: number): Pose => {
+  const {snap: x, slip, off: free, toss} = vest;
+  const both = [[APART, eout(x, x + 0.22, t)], [SHRUG, ss(slip - 0.08, slip + 0.14, t)], [BEHIND, ss(slip + 0.1, free, t)]] as const;
+  const g = both.reduce((q, [to, k]) => blend(q, to, k), EDGE);
+  const swing = ein(free + 0.24, toss, t, 2);
+  const R = blend(blend(blend(g, PULL, ss(free, free + 0.24, t)), TOSS, swing), HANG, ss(toss + 0.08, toss + 0.5, t));
+  const tug = hit(x, t, 0.12) - 0.6 * ss(slip, free, t) * (1 - swing);
+  return {
+    at: [0, 0, 1.45],
+    yaw: -0.18 + 0.12 * swing,
+    lean: 0.08 - 0.07 * tug + 0.12 * swing,
+    side: 0.05 * Math.sin((t - slip) * 5) * ss(slip, slip + 0.2, t) * (1 - ss(free, free + 0.4, t)),
+    curve: 0.4,
+    head: [-0.1 + 0.14 * swing, 0.3 - 0.22 * ss(x + 0.1, slip + 0.1, t) + 0.16 * swing, 0.05 + 0.12 * ss(slip, free, t) * (1 - swing)],
+    foot: [[0.1, 0, 0.04], [-0.1, 0, -0.02]],
+    R: {...R, curl: t > toss ? lerp(1.3, 0.2, eout(toss, toss + 0.08, t)) : R.curl},
+    L: left(blend(g, HANG, ss(free + 0.02, free + 0.34, t))),
+    eyes: {size: 0.27, open: 0.76 * blink(t, slip + 0.28)},
   };
 };
 
@@ -134,7 +177,9 @@ const begin = (s: Stage, t: number, o: Mood = {}): Bath => {
     r.group.visible = r.near.visible = true;
     r.cord.position.y = H;
     r.cord.rotation.set(0.012 * n1(t * 0.9, 7), 0, 0.014 * n1(t * 0.8, 8));
+    r.water.set(t, 0);
   }
+  b.you.head.visible = true;
   b.glass.visible = true;
   b.his.hall.visible = true;
   b.yours.hall.visible = false;
@@ -174,11 +219,9 @@ const across = (c: Cam): Cam => ({...c, pos: v(c.pos.x, c.pos.y, -c.pos.z), look
 
 // ---------------------------------------------------------------- framings used more than once
 
-const overShoulder = (t: number): Cam => {
-  const k = ss(-1, 1.5, t);
-  const z = eout(1.52, 1.74, t);
-  const from = v(lerp(0.86, 0.8, k), lerp(1.7, 1.69, k), lerp(1.78, 1.66, k));
-  return {pos: mix(from, v(0.72, 1.67, 0.98), z), look: mix(v(-0.02, 1.42, 0), v(0.06, 1.6, -0.5), z), fov: lerp(46, 40, z) - 1.5 * ss(1.74, 2.7, t), focus: v(0, 1.64, -0.48), blur: 8};
+const atTheSink = (t: number): Cam => {
+  const k = ss(open[3], open[4] + 0.6, t);
+  return {pos: v(lerp(0.98, 0.86, k), lerp(1.76, 1.69, k), lerp(1.3, 1.2, k)), look: v(0.03, 1.21, 0.05), fov: 46, focus: v(0, 1.0, 0.1), blur: 6, shake: 0.6};
 };
 const closeOnHim = (k = 0, w = 0.56): Cam => ({pos: v(-0.25, 1.66, lerp(0.42, 0.36, k)), look: v(-0.12, 1.64, -0.5), fov: fit(w, 0.96), focus: v(0, 1.65, -0.42), blur: 9, shake: 0.5});
 /** You as the mirror sees you. The sign hangs behind you. */
@@ -191,6 +234,42 @@ const sawnOpen = (s: Stage, t: number, o: Mood = {}) => {
   return b;
 };
 const stump = (b: Bath) => b.hand(0.02);
+const clockingOff = (t: number): Cam => {
+  const k = ss(open[0], open[1] + 0.3, t);
+  return {pos: v(lerp(-0.6, -0.5, k), 1.38, lerp(3.65, 3.4, k)), look: v(-0.15, lerp(1.33, 1.36, k), 1.45), fov: 39, focus: v(0, 1.4, 1.5), blur: 11, shake: 0.7};
+};
+/** Jim gets out of his vest. In the window he still has it on. */
+const shiftEnds = (s: Stage, t: number, on: number) => {
+  const d = serve(s, t, on);
+  const b = bath(s);
+  b.you.pose(jim(t));
+  b.he.pose(flip(jim(t - late)));
+  b.he.shade(0.42);
+  d.vest.show(d.vest.late, t - late);
+  s.spot({from: v(-1.0, 2.4, 2.9), to: v(0, 1.2, 1.45), color: '#ffd9a6', power: 17 * on, angle: 0.62, soft: 0.8, radius: 3.2, bias: 0.03});
+  s.spot({from: v(0.62, 2.0, 0.6), to: v(0.05, 1.1, 1.5), color: '#ffb35c', power: 6 * on, angle: 1.0, soft: 0.8, radius: 1.8, bias: 0.04});
+  s.point({at: v(-0.1, 2.0, 0.35), color: '#ffc21a', power: 0.9 * on});
+  s.point({at: v(-1.3, 1.6, -0.7), color: '#6f95ff', power: 1.6 * on});
+};
+const PUSH: Grip = {to: [-0.12, 1.2, 0.46], pole: [-1, -0.6, 0], dir: [0, 1, 0.12], palm: [0, 0, 1], curl: 0.05, spread: 0.16};
+/** The diner, lit for the night shift. The shot adds its own lamps. */
+const serve = (s: Stage, t: number, on = 1): Diner => {
+  const b = bath(s);
+  const d = diner(s, b.you, jim);
+  s.room.group.visible = false;
+  d.group.visible = true;
+  b.hand();
+  b.you.shade(1);
+  b.he.shade(1);
+  b.you.head.visible = true;
+  d.vest.show(d.vest.worn, t);
+  d.bulbs.color.set('#ffb45a').multiplyScalar(0.02 + 3.2 * on);
+  d.sign.color.setScalar(0.03 + 1.75 * on);
+  d.street.color.setScalar(0.9);
+  s.ambient('#8fa0c8', '#2a1a10', 0.36 * on);
+  s.rim('#ffcf9a', 0.05 * on, [b.you]);
+  return d;
+};
 
 // ---------------------------------------------------------------- shots that come back later
 
@@ -291,13 +370,97 @@ const lineUp = (t: number, near: number): Cam => ({pos: v(lerp(0.3, 0.02, near),
 
 export const SHOTS: Shot[] = [
   {
-    t0: 0,
-    cam: overShoulder,
+    // Imagine that you just got off your shift at Waffle House.
+    t0: open[0],
+    cam: clockingOff,
+    set: (t, s) => shiftEnds(s, t, 1),
+  },
+  {
+    t0: open[1],
+    cam: (t) => {
+      const k = ss(open[1] - 0.4, open[2] + 0.2, t);
+      return {pos: v(lerp(1.24, 1.06, k), 1.35, 2.95), look: v(FAR.x, 0.92, FAR.z), fov: 45, focus: mix(v(-0.1, COUNTER.y, 2.55), v(-2.4, 1.3, 1.4), ss(open[1] + 0.35, open[1] + 0.75, t)), blur: 9, shake: 0.7};
+    },
     set: (t, s) => {
-      const b = begin(s, t);
-      b.you.pose(me(t));
-      const p = flip(me(t - late));
-      b.he.pose({...p, eyes: {...p.eyes, size: lerp(0.3, 0.17, ss(1.35, 1.6, t))}});
+      serve(s, t);
+      const b = bath(s);
+      const beats = [0, 1, 2, 3, 4, 5].map((i) => open[1] - 0.2 + i * 0.4);
+      const arm = 0.16 * Math.sin(((t - beats[0]) * Math.PI) / 0.4);
+      const knock = ss(open[2] - 0.55, open[2] - 0.1, t);
+      b.you.pose({...walk(t, beats, v(-0.85, 0, 1.52), v(-3.05, 0, 1.3)), lean: 0.09, curve: 0.5, head: [0.05, 0.16, 0.06], eyes: {size: 0.27}, L: {to: [0.17, 0.87, 0.06 - arm]}, R: blend({...HANG, to: [-0.17, 0.87, 0.06 + arm]}, PUSH, knock)});
+      s.spot({from: v(-0.1, 2.5, 2.3), to: v(-0.1, 0.9, 2.5), color: '#ffd9a6', power: 9, angle: 0.8, soft: 0.8, radius: 3.2, bias: 0.02});
+      s.spot({from: v(FAR.x + 0.5, 2.6, FAR.z + 0.1), to: v(FAR.x + 0.15, 0.6, FAR.z), color: '#ffc27a', power: 15, angle: 0.75, soft: 0.8, radius: 2, bias: 0.03});
+      s.spot({from: v(-1.5, 2.7, 1.2), to: v(-1.8, 0, 1.45), color: '#ffcf96', power: 7, angle: 0.8, soft: 0.9, radius: 2, bias: 0.03});
+      s.point({at: v(-1.0, 1.9, 0.5), color: '#ffb35c', power: 1.4});
+      s.point({at: v(0.4, 1.6, 0.3), color: '#6f95ff', power: 0.8});
+    },
+  },
+  {
+    // You walk into the bathroom.
+    t0: open[2],
+    exit: 'whipL',
+    cam: (t) => ({pos: v(0.72, 1.5, lerp(0.42, 0.34, ss(open[2], open[3], t))), look: v(-1.12, 1.2, 1.72), fov: 48, focus: v(lerp(-1.5, -0.6, ss(open[2] + 0.3, open[3], t)), 1.5, 1.6), blur: 8, shake: 0.8}),
+    set: (t, s) => {
+      const a = open[2];
+      const on = t < a + 0.5 ? 0.02 : stutter(t, [a + 0.56, a + 0.64], [a + 0.72, a + 0.78]);
+      const b = begin(s, t, {bare: true, open: 1.7 * eout(a - 0.05, a + 0.42, t, 2.2), yours: on, amb: 0.06 + 0.16 * on});
+      b.he.group.visible = false;
+      b.yours.hall.visible = true;
+      const beats = [0, 1, 2, 3, 4].map((i) => a + 0.12 + i * 0.38);
+      const arm = 0.14 * Math.sin(((t - beats[0]) * Math.PI) / 0.38);
+      b.you.pose({...walk(t, beats, v(-2.0, 0, 1.95), v(-0.22, 0, 0.98)), lean: 0.1, curve: 0.5, head: [0.1, 0.14, 0.06], eyes: {size: 0.27, open: 0.8}, R: {to: [-0.17, 0.87, 0.06 + arm]}, L: {to: [0.17, 0.87, 0.06 - arm]}});
+      s.spot({from: v(0, 2.17, 0.1), to: v(-0.3, 0.6, 1.2), color: COOL, power: 7 * on, angle: 1.1, soft: 0.9, near: 0.06, radius: 3.2, bias: 0.05});
+      s.spot({from: v(-W - 1.05, 2.25, DOORMID + 0.3), to: v(0.1, 0.4, DOORMID - 0.5), color: '#ffb060', power: 26, angle: 0.72, soft: 0.6, radius: 4, bias: 0.03});
+      s.point({at: v(0.5, 1.9, 1.7), color: COOL, power: 1.2 * on});
+    },
+  },
+  {
+    // When you go to wash your hands. In the mirror the tap is still off.
+    t0: open[3],
+    enter: 'whipL',
+    cam: atTheSink,
+    set: (t, s) => washing(begin(s, t, {side: 1}), t),
+  },
+  {
+    t0: open[4],
+    enter: 'push',
+    cam: (t) => {
+      const k = ss(open[4], open[5], t);
+      return {pos: v(lerp(0.33, 0.29, k), lerp(1.45, 1.4, k), lerp(0.53, 0.49, k)), look: v(0.01, 0.915, 0.235), fov: 38, focus: v(0, 0.94, 0.26), blur: 9, shake: 0.6};
+    },
+    set: (t, s) => {
+      const b = begin(s, t, {bare: true, amb: 0.3});
+      washing(b, t);
+      b.he.group.visible = false;
+      s.spot({from: v(0.02, 2.17, 0.1), to: v(0, 0.9, 0.3), color: COOL, power: 6.2, angle: 0.62, soft: 0.9, radius: 3, bias: 0.012});
+      s.point({at: v(0.5, 1.9, 1.7), color: COOL, power: 1.2});
+    },
+  },
+  {
+    // you notice something.
+    t0: open[5],
+    cam: (t) => ({pos: v(-0.2, 1.5, lerp(-0.52, -0.46, ss(open[5], open[6], t))), look: v(-0.03, lerp(1.52, 1.56, eout(-1.3, -0.95, t)), 0.4), fov: 43 - 5 * eout(-1.1, -0.8, t), focus: v(0, 1.62, 0.42), blur: 8, shake: 0.6}),
+    set: (t, s) => {
+      const b = begin(s, t, {bare: true, amb: 0.3});
+      washing(b, t);
+      b.he.group.visible = false;
+      s.spot({from: v(0.02, 2.17, 0.1), to: v(0, 0.9, 0.3), color: COOL, power: 6.2, angle: 0.62, soft: 0.9, radius: 3, bias: 0.012});
+      s.point({at: v(0.5, 1.9, 1.7), color: COOL, power: 1.2});
+    },
+  },
+  {
+    // His hands. They were late.
+    t0: open[6],
+    enter: 'push',
+    cam: (t) => {
+      const k = eout(0.98, 1.3, t);
+      const near = ss(1.3, 2.7, t);
+      return {pos: mix(v(0.3, 1.55, 0.6), v(0.12, 1.62, 0.5 - 0.08 * near), k), look: mix(v(0.03, 1.0, -0.05), v(-0.01, 1.535, -0.42), k), fov: lerp(62, 54 - 4 * near, k), focus: mix(v(0, 0.95, -0.2), v(0, 1.6, -0.42), k), blur: 6, shake: 0.7};
+    },
+    set: (t, s) => {
+      const b = begin(s, t, {his: stutter(t, [2.0, 2.07], [2.3, 2.34])});
+      washing(b, t);
+      b.you.head.visible = false; // you look through your own eyes
     },
   },
   {
@@ -612,16 +775,16 @@ export const SHOTS: Shot[] = [
     },
   },
   {
-    // He wasn't late. The same evening, from his side.
+    // He wasn't late. The same evening, from his side: you stop first.
     t0: first,
-    cam: (t) => across(overShoulder(clamp(t - first - 0.42, -0.4, 1.5))),
+    cam: (t) => across(atTheSink(open[3] + (t - first) * 0.8)),
     set: (t, s) => {
-      const T = t - first - 0.42;
+      const T = t - first + stop - 0.45;
       const b = begin(s, t, {his: 1.25, yours: 1.05, hall: 1.3, amb: 0.2, side: 1});
-      const start = hit(first + 0.42 + late + 0.34, t, 0.35);
-      b.you.pose(me(T, {eyes: {size: 0.17, open: ss(-0.2, 0.1, T)}}));
+      washing(b, T);
+      const start = hit(stop + late + 0.3, T, 0.35);
       const p = flip(me(T - late));
-      b.he.pose({...p, at: [0, 0, -Z - 0.09 * start], lean: 0.1 - 0.22 * start, eyes: {...p.eyes, size: 0.2, open: (p.eyes!.open ?? 1) * (1 + 0.16 * start)}});
+      b.he.pose({...p, at: [0, 0, -Z - 0.09 * start], lean: p.lean! - 0.22 * start});
       return {sat: 1.12};
     },
   },
@@ -729,15 +892,12 @@ export const SHOTS: Shot[] = [
     },
   },
   {
-    // The light comes back on, and you take your hands off your face. This runs straight into the first frame.
+    // The lamps come back on over the counter, and your shift ends again. This runs straight into the first frame.
     t0: END - 0.46,
-    cam: (t) => overShoulder(t - END),
+    cam: () => clockingOff(START),
     set: (t, s) => {
       const T = t - END;
-      const on = T > -0.1 ? 1 : T > -0.34 && T < -0.27 ? 0.7 : 0.03;
-      const b = begin(s, T, {his: on, yours: on, hall: on, amb: 0.14 * on});
-      b.you.pose(me(T));
-      b.he.pose(flip(me(T - late)));
+      shiftEnds(s, T + START, T > -0.1 ? 1 : T > -0.34 && T < -0.27 ? 0.7 : 0.03);
     },
   },
 ];

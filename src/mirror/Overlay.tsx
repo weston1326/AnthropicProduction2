@@ -1,18 +1,12 @@
 import React, {useLayoutEffect, useRef} from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
-import {Hook, Pick, RuleTag, type Tag, type Word} from '../night2/Overlay';
+import {Pick, RuleTag, type Tag} from '../night2/Overlay';
 import {drawClock} from '../three/textures';
 import {clamp, eout, hit, n1, ss} from '../three/util';
 import {FPS} from '../timeline';
 import {BLUE, Captions, heavy, outline, RED, row, YELLOW} from '../ui/Overlay';
-import {again, at, captions, crack, END, first, flips, fling, hud, lag, miss, moves, run, slam, until, wave} from './timeline';
+import {again, at, captions, crack, END, first, flips, fling, hud, lag, miss, moves, run, slam, START, stop, until, wave} from './timeline';
 
-/** On the beat of the voice. */
-const HOOK: Word[][] = [
-  [['IMAGINE', 0], ['IF', 0.46]],
-  [['YOUR', 0.88], ['REFLECTION', 1.0]],
-  [['WAS', 1.42], ['LATE', 1.78, true]],
-];
 const TAGS: Tag[] = [
   [24.22, 25.46, 1, 'COPY ME'],
   [miss + 0.06, crack, 2, 'DON’T BE LATE'],
@@ -44,7 +38,7 @@ const Clock: React.FC<{t: number}> = ({t}) => {
 
 /** The stopwatch: how late the mirror is, then how late you are. */
 const late = (t: number): [who: string, seconds: number, word: string, hot: boolean] | null => {
-  if (t < 2.62 || t > END - 0.46) return ['REFLECTION', clamp(t > 3 ? 0 : t), 'LATE', false];
+  if (t > stop && t < 2.62) return ['REFLECTION', clamp(t - stop), 'LATE', false];
   if (t > wave && t < 6.5) return ['REFLECTION', clamp(t - wave), 'LATE', false];
   if (t > again && t < slam) return ['REFLECTION', t - again, 'LATE', t > again + 1.05];
   if (t > moves[0] && t < crack + 0.5) {
@@ -114,10 +108,9 @@ export const CoverText: React.FC = () => (
 );
 
 export const Overlay: React.FC = () => {
-  const t = useCurrentFrame() / FPS;
+  const t = useCurrentFrame() / FPS + START;
   return (
     <AbsoluteFill>
-      <Hook t={t} lines={HOOK} end={2.6} top={1078} size={103} big={150} />
       <RuleTag t={t} tags={TAGS} top={360} />
       <Captions t={t} list={captions} />
       <Delay t={t} />

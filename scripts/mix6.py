@@ -13,12 +13,14 @@ from sound import ROOMS, ROOT, SR, TONE, air, clear, click, colour, db, filt, fi
 
 T = json.loads((ROOT / 'src/mirror/timeline.json').read_text())
 CUES = {c['id']: c for c in T['voice']}
-END, LATE, WAVE, AGAIN, SLAM, BREATH, MISS, CRACK, GONE, RUN, FLING, TURN, HUD, FIRST, PULL, OFF = (T[k] for k in ('end', 'late', 'wave', 'again', 'slam', 'breath', 'miss', 'crack', 'gone', 'run', 'fling', 'turn', 'hud', 'first', 'pull', 'off'))
+START, END, LATE, TAP, STOP, WAVE, AGAIN, SLAM, BREATH, MISS, CRACK, GONE, RUN, FLING, TURN, HUD, FIRST, PULL, OFF = (T[k] for k in ('start', 'end', 'late', 'tap', 'stop', 'wave', 'again', 'slam', 'breath', 'miss', 'crack', 'gone', 'run', 'fling', 'turn', 'hud', 'first', 'pull', 'off'))
+VEST, CUT = T['vest'], T['open']  # Jim's vest, and the cuts of the opening
+WORD = 2.02  # right after "late"
 HUSH = 12.66  # everything stops, and then the slam
 STILL = 47.55  # and again, before you see it from his side
 GRAB = 57.62  # you go back in there
 ASK = 59.62  # the question
-N, voice, sfx = start(END)
+N, voice, sfx = start(END, START)
 
 
 def until(c):
@@ -46,7 +48,10 @@ glass = 1.5 * filt(song, 110)  # bowed glass: one tone at a time, and one long s
 BREAK = 68.08
 music = np.zeros(N)
 for t0, t1, src, gain, fin, fout in (
-    (0.0, 2.6, 18.9, -3, 0.003, 0.4),
+    (START, -6.6, 18.9, -5, 0.003, 0.6),
+    (CUT[2], -3.8, 43.4, -8, 0.2, 0.4),  # into the bathroom
+    (CUT[5], STOP, BREAK - (STOP - CUT[5]), -7, 0.2, 0.01),  # climbs until your hands stop
+    (WORD, 2.75, 18.9, -3, 0.003, 0.4),
     (3.7, 6.55, 43.4, -4, 0.2, 0.05),  # one second later
     (9.0, HUSH, 33.4, -4, 0.1, 0.01),  # it does not move
     (SLAM, 14.9, BREAK, -2, 0.002, 0.5),
@@ -85,7 +90,7 @@ def bed_of(x, points):
 # The one low note under it all, with overtones added: phones cannot play the note itself.
 low = song[int(24.5 * SR) : int(32.5 * SR)]
 low = 0.45 * filt(low, 40, 110) + filt(low, 110) + 0.5 * filt(np.tanh(2 * low / np.sqrt((low**2).mean())), 130, 900) * np.sqrt((low**2).mean())
-drone = bed_of(low, [(0, -27), (2.6, -29), (6.5, -31), (AGAIN, -31), (HUSH - 0.02, -24), (HUSH, -80), (SLAM, -80), (SLAM + 0.01, -23), (14.7, -30), (16.8, -32), (24.1, -29), (24.15, -34), (MISS - 0.02, -22), (MISS, -80), (CRACK - 0.02, -80), (CRACK, -25), (33.6, -29), (RUN, -27), (FLING - 0.02, -21), (FLING, -80), (38.9, -80), (38.95, -33), (40.05, -29), (41.1, -26), (42.5, -25), (TURN, -38), (44.1, -36), (44.15, -30), (HUD, -25), (HUD + 0.02, -80), (FIRST - 0.01, -80), (FIRST, -24), (50.3, -27), (52, -28), (55.6, -23), (55.62, -34), (57.6, -31), (ASK - 0.02, -21), (ASK, -80), (60.0, -80), (60.8, -35), (PULL, -30), (OFF, -30), (OFF + 0.02, -80), (66.0, -80), (66.6, -36), (END - 0.1, -30), (END, -27)])
+drone = bed_of(low, [(START, -28), (CUT[2], -30), (CUT[3], -32), (CUT[5], -30), (STOP - 0.02, -24), (STOP, -80), (WORD - 0.01, -80), (WORD, -25), (2.6, -29), (6.5, -31), (AGAIN, -31), (HUSH - 0.02, -24), (HUSH, -80), (SLAM, -80), (SLAM + 0.01, -23), (14.7, -30), (16.8, -32), (24.1, -29), (24.15, -34), (MISS - 0.02, -22), (MISS, -80), (CRACK - 0.02, -80), (CRACK, -25), (33.6, -29), (RUN, -27), (FLING - 0.02, -21), (FLING, -80), (38.9, -80), (38.95, -33), (40.05, -29), (41.1, -26), (42.5, -25), (TURN, -38), (44.1, -36), (44.15, -30), (HUD, -25), (HUD + 0.02, -80), (FIRST - 0.01, -80), (FIRST, -24), (50.3, -27), (52, -28), (55.6, -23), (55.62, -34), (57.6, -31), (ASK - 0.02, -21), (ASK, -80), (60.0, -80), (60.8, -35), (PULL, -30), (OFF, -30), (OFF + 0.02, -80), (66.0, -80), (66.6, -36), (END - 0.1, -30), (END, -28)])
 
 # ---------------------------------------------------------------- effects
 
@@ -134,16 +139,49 @@ def both(name, t, level, **k):
     fx(name, t + LATE, level - 4, hi=1500, room=0.6, **k)
 
 
-# your reflection is late
-hit(0.03, -5, 1.4)
-shriek(0.03, -17, 1.0, 0.7)
-both('skin', 0.12, -23, a=1.9, b=2.2, fade=0.1)
+# your shift is over: four snaps, off the shoulders, onto the counter
+hit(START + 0.03, -8, 1.4)
+shriek(START + 0.03, -20, 1.0, 0.7)
 for k in range(4):
-    tick(0.25 * k, -25)
+    fx('vest', VEST['snap'] + 0.045 * k, -13 - k, a=0.7, b=0.92, rate=1 + 0.07 * k, lo=300)
+fx('cloth', VEST['slip'] + 0.28, -18, a=1.3, b=2.1)
+air(VEST['toss'] - 0.03, -18, 0.4, (400, 1800), (-0.6, 0.4), seed=23)
+fx('vest', VEST['toss'] + 0.12, -11, (-0.4, 0.3), a=1.75, b=2.4)
+fx('step2', -6.72, -15, b=0.35, hi=1800, drive=1)
+fx('cloth', -6.66, -18, a=1.5, b=2.1)
+for k in range(4):
+    fx(f'step{k + 1}', -6.75 + 0.4 * k, -18 - 1.5 * k, 0.4 - 0.1 * k, hi=2500, drive=1, room=0.25)
+
+# the bathroom: door, tiles, and a lamp that takes its time
+fx('step3', CUT[2] - 0.1, -14, b=0.4, drive=1.2, room=0.3)
+fx('creak', CUT[2] - 0.04, -15, -0.2, a=0.4, b=1.0, rate=1.25, room=0.5, sync='start', fade=0.2)
+for k in range(5):
+    fx(f'step{k % 4 + 1}', CUT[2] + 0.12 + 0.38 * k, -18 + 1.2 * k, -0.2 + 0.05 * k, drive=1, room=0.5)
+for t, lv in ((CUT[2] + 0.5, -11), (CUT[2] + 0.64, -14), (CUT[2] + 0.78, -13)):
+    lamp(t, lv, 1.0 + 0.1 * (lv == -14))
+
+# you wash your hands; behind the glass it all happens one second later
+whoosh(CUT[3], -17, False, 24)
+both('creak2', TAP, -20, a=0.2, b=0.5, rate=1.9, lo=500)
+both('tap', 1.0, -23, a=3.75, b=4.6, sync='start', lo=150, fade=0.4)
+k, t = 0, TAP + 0.4
+while t < STOP:
+    both('skin', t, -21 - (k % 2), a=(1.7, 2.1)[k % 2], b=(2.0, 2.4)[k % 2], fade=0.08)
+    k, t = k + 1, t + 0.262
+air(CUT[4], -19, 0.35, seed=25)
+shriek(-1.12, -22, 0.65, 0.55)
+air(CUT[6], -17, 0.4, seed=26)
+for k, t in enumerate((-0.95, -0.38, 0.17, 0.72)):
+    fx('heart', t, -15 + k, a=0.18, b=0.62, sync='start', drive=5, rate=1.2)
+for k in range(4):
+    tick(STOP + 0.25 * k, -24)
     tick(WAVE + 0.25 * k, -23)
-whoosh(1.6, -14, True, 1)
-hit(1.8, -3, 1.2)
-shriek(1.78, -10)
+stamp(STOP + LATE, -16)
+whoosh(1.14, -13, True, 1)
+hit(WORD, -3, 1.2)
+shriek(WORD - 0.02, -10)
+lamp(WORD + 0.05, -16)
+lamp(2.34, -19, 1.2)
 
 # you wave; one second later it waves back
 whoosh(2.62, -14, True, 3)
@@ -267,8 +305,8 @@ fx('drip', 48.0, -18, 0.2, b=0.9, room=1.0)
 # he was not late
 hit(FIRST + 0.02, -1, 0.9)
 shriek(FIRST, -14, 0.5, 0.7)
-fx('skin', 48.9, -27, a=1.9, b=2.2, hi=1500, room=0.6, fade=0.1)  # now it is you behind the glass
-fx('skin', 49.9, -21, a=1.9, b=2.2, fade=0.1)
+for k in range(6):  # now it is you behind the glass, and he is the one who goes on
+    fx('skin', FIRST + 0.12 + 0.262 * k, -20, 0.3, a=1.7, b=2.0, fade=0.08)
 fx('gasp', 50.12, -16)
 whoosh(50.3, -15, True, 19)
 hit(CUES['early']['at'] + 0.06, -8)
@@ -312,40 +350,48 @@ fx('crowd', 66.55, -19, a=0.35, b=1.3, rate=0.75, room=0.7, hi=2500)
 lamp(END - 0.31, -13)
 lamp(END - 0.1, -10, 1.1)
 
-sfx *= ramp([(0, 1), (HUSH + 0.05, 1), (HUSH + 0.09, 0), (SLAM - 0.015, 0), (SLAM - 0.01, 1), (END, 1)])[:, None]  # not even an echo
+sfx *= ramp([(START, 1), (HUSH + 0.05, 1), (HUSH + 0.09, 0), (SLAM - 0.015, 0), (SLAM - 0.01, 1), (END, 1)])[:, None]  # not even an echo
 
 # ---------------------------------------------------------------- the places
 
-ROOM = [(0, -37), (HUSH - 0.05, -36), (HUSH, -80), (SLAM, -80), (SLAM + 0.01, -36), (MISS - 0.01, -37), (MISS, -46), (CRACK, -46), (CRACK + 0.01, -37), (36.7, -38), (FLING, -80), (44.1, -80), (44.15, -37), (HUD, -37), (HUD + 0.02, -80), (FIRST - 0.01, -80), (FIRST, -34), (55.6, -35), (GRAB - 0.02, -36), (GRAB, -44), (ASK, -44), (ASK + 0.02, -38), (OFF, -38), (OFF + 0.01, -80), (END - 0.1, -80), (END - 0.08, -37), (END, -37)]
-hum = bed_of(filt(load('bathtone'), 60), ROOM)
-void = bed_of(load('void'), [(0, -80), (FLING - 0.01, -80), (FLING + 0.15, -33), (37.8, -33), (38.1, -28), (41, -33), (TURN, -36), (44.1, -31), (44.12, -80), (GRAB, -80), (GRAB + 0.1, -36), (59.0, -34), (ASK - 0.02, -26), (ASK, -80), (OFF, -80), (OFF + 0.3, -33), (66.8, -33), (END - 0.1, -80), (END, -80)])
+ROOM = [(START, -80), (CUT[2] - 0.02, -80), (CUT[2], -46), (CUT[2] + 0.5, -46), (CUT[2] + 0.51, -37), (STOP - 0.01, -37), (STOP, -46), (WORD - 0.01, -46), (WORD, -37), (HUSH - 0.05, -36), (HUSH, -80), (SLAM, -80), (SLAM + 0.01, -36), (MISS - 0.01, -37), (MISS, -46), (CRACK, -46), (CRACK + 0.01, -37), (36.7, -38), (FLING, -80), (44.1, -80), (44.15, -37), (HUD, -37), (HUD + 0.02, -80), (FIRST - 0.01, -80), (FIRST, -34), (55.6, -35), (GRAB - 0.02, -36), (GRAB, -44), (ASK, -44), (ASK + 0.02, -38), (OFF, -38), (OFF + 0.01, -80), (END, -80)]
+
+
+def around(x, points):
+    """A place, all around you: each ear hears its own moment of it."""
+    return np.stack([bed_of(np.roll(x, k * SR), points) for k in (0, 3)], 1)
+
+
+hum = around(filt(load('bathtone'), 60), ROOM)
+void = around(load('void'), [(START, -80), (FLING - 0.01, -80), (FLING + 0.15, -33), (37.8, -33), (38.1, -28), (41, -33), (TURN, -36), (44.1, -31), (44.12, -80), (GRAB, -80), (GRAB + 0.1, -36), (59.0, -34), (ASK - 0.02, -26), (ASK, -80), (OFF, -80), (OFF + 0.3, -33), (66.8, -33), (END - 0.1, -80), (END, -80)])
+diner = around(filt(load('diner'), 60), [(START, -31), (CUT[2] - 0.02, -31), (CUT[2], -42), (CUT[3], -52), (CUT[3] + 0.3, -80), (END - 0.1, -80), (END - 0.08, -31), (END, -31)])
+stream = load('tap')[int(0.6 * SR) : int(3.7 * SR)]
+water = stereo(bed_of(filt(stream, 150), [(START, -80), (TAP, -80), (TAP + 0.12, -28), (CUT[5], -30), (1.0, -30), (1.1, -80), (FIRST - 0.01, -80), (FIRST, -30), (50.24, -30), (50.32, -80), (END, -80)]))
+water += stereo(bed_of(filt(stream, 150, 1500), [(START, -80), (TAP + LATE, -80), (TAP + LATE + 0.12, -36), (1.0, -34), (1.0 + LATE, -36), (1.1 + LATE, -80), (END, -80)]), 0.3)  # his
 
 # ---------------------------------------------------------------- the world bends around the words
 
 talk = np.zeros(N)
 for c in CUES.values():
     a, b = c['at'], until(c)
-    talk = np.maximum(talk, ramp([(0, 0), (max(a - 0.1, 0), 0), (a, 1), (b, 1), (b + 0.35, 0), (END, 0)]))
+    talk = np.maximum(talk, ramp([(START, 0), (max(a - 0.1, START), 0), (a, 1), (b, 1), (b + 0.35, 0), (END, 0)]))
 bed = stereo(music * (1 - (1 - db(-12)) * talk) + drone * (1 - (1 - db(-7)) * talk))
 bed[:, 1] = np.roll(bed[:, 1], int(0.011 * SR)) * 0.96  # a little width
-wide = stereo(void + hum)
-wide[:, 1] = np.roll(wide[:, 1], 3 * SR)  # all around you
-wide[:, 1] *= (np.abs(hum + void) > 0) | (talk > 0)  # but not in the silences
-world = bed + sfx * (1 - (1 - db(-9)) * talk)[:, None] + wide * (1 - (1 - db(-5)) * talk)[:, None]
+world = bed + sfx * (1 - (1 - db(-9)) * talk)[:, None] + (hum + void + diner + water) * (1 - (1 - db(-5)) * talk)[:, None]
 
 mix = filt(voice + world, 28)
-mix *= ramp([(0, 0), (0.004, 1), (END - 0.004, 1), (END, 0)])[:, None]  # no fade: the video loops
+mix *= ramp([(START, 0), (START + 0.004, 1), (END - 0.004, 1), (END, 0)])[:, None]  # no fade: the video loops
 
 # ---------------------------------------------------------------- master, then check
 
 if '--stems' in sys.argv:
     np.savez(ROOT / 'cache/one-second-late.npz', voice=voice.astype(np.float32), music=bed.astype(np.float32), world=world.astype(np.float32))
 finish(mix, Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1][0] != '-' else ROOT / 'cache/one-second-late.wav', 'one-second-late')
-bad = clear(CUES, voice, world, {'imagine': 5, 'run': 6, 'you3': 5, 'wasnt': 6})  # a hit lands inside these, on purpose
+bad = clear(CUES, voice, world, {'run': 6, 'you3': 5, 'wasnt': 6})  # a hit lands inside these, on purpose
 JUMPS = {'the slam': (HUSH + 0.1, SLAM - 0.05, SLAM), 'the hand': (31.45, CRACK - 0.25, CRACK), 'his side': (STILL, 47.9, FIRST)}
 for name, (a, b, t) in JUMPS.items():
     before, after = level_of(world, a, b), level_of(world, t, t + 0.35)
     print(f'{name}: {before:.1f} dB, then {after:.1f} dB')
     assert after - before > 12, f'{name}: the silence before it is not quiet enough'
-print(f'loop: {level_of(world, END - 0.3, END):.1f} into {level_of(world, 0, 0.1):.1f} dB')
+print(f'loop: {level_of(world, END - 0.3, END):.1f} into {level_of(world, START, START + 0.1):.1f} dB')
 assert not bad, f'voice buried in: {bad}'

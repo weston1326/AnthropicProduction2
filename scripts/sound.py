@@ -13,13 +13,14 @@ from scipy.signal import butter, fftconvolve, sosfiltfilt
 ROOT = Path(__file__).resolve().parent.parent
 SR = 48000
 N = 0
+T0 = 0.0  # film time of the first sample
 voice = sfx = np.zeros((0, 2))
 
 
-def start(end):
-    """Empty voice and effect tracks for a video of `end` seconds."""
-    global N, voice, sfx
-    N = round(end * SR)
+def start(end, begin=0.0):
+    """Empty voice and effect tracks for a video that runs from film time `begin` to `end`, in seconds."""
+    global N, T0, voice, sfx
+    N, T0 = round((end - begin) * SR), begin
     voice, sfx = np.zeros((N, 2)), np.zeros((N, 2))
     return N, voice, sfx
 
@@ -52,7 +53,7 @@ def env(x, win=0.01):
 def ramp(points):
     """Automation line through (second, value) points."""
     ts, vs = zip(*points)
-    return np.interp(np.arange(N) / SR, ts, vs)
+    return np.interp(T0 + np.arange(N) / SR, ts, vs)
 
 
 def edges(x, a=0.004, b=0.02):
@@ -83,7 +84,7 @@ def space(x, secs, wet, lo=200, hi=3500):
 
 
 def put(bus, x, t):
-    i = round(t * SR)
+    i = round((t - T0) * SR)
     if i < 0:
         x, i = x[-i:], 0
     n = min(len(x), len(bus) - i)
@@ -160,7 +161,7 @@ def lay(music, song, t0, t1, src, gain, rate=1.0, fin=0.02, fout=0.05):
     if rate != 1:
         x = np.interp(np.arange(0, len(x) - 1, rate), np.arange(len(x)), x)
     x = edges(x[: int((t1 - t0) * SR)], fin, fout) * db(gain)
-    i = round(t0 * SR)
+    i = round((t0 - T0) * SR)
     music[i : i + len(x)] += x[: N - i]
 
 
@@ -203,7 +204,7 @@ def finish(mix, wav, name):
 
 
 def level_of(x, a, b):
-    return 10 * np.log10((x[round(a * SR) : round(b * SR)] ** 2).mean() + 1e-12)
+    return 10 * np.log10((x[round((a - T0) * SR) : round((b - T0) * SR)] ** 2).mean() + 1e-12)
 
 
 def clear(cues, voice, world, less={}):

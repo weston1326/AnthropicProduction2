@@ -6,7 +6,7 @@ import {COVER as COVER3, SHOTS as SHOTS3} from './flight/shots';
 import {TOTAL as TOTAL3} from './flight/timeline';
 import {CoverText as CoverText6, Overlay as Overlay6} from './mirror/Overlay';
 import {COVER as COVER6, SHOTS as SHOTS6} from './mirror/shots';
-import {TOTAL as TOTAL6} from './mirror/timeline';
+import {FROM as FROM6, TOTAL as TOTAL6} from './mirror/timeline';
 import {CoverText as CoverText2, Overlay as Overlay2} from './night2/Overlay';
 import {COVER as COVER2, SHOTS as SHOTS2} from './night2/shots';
 import {TOTAL as TOTAL2} from './night2/timeline';
@@ -61,7 +61,7 @@ const FlightCover: React.FC = () => (
 
 const Mirror: React.FC<{q: number}> = ({q}) => (
   <AbsoluteFill>
-    <Film q={q} shots={SHOTS6} />
+    <Film q={q} shots={SHOTS6} from={FROM6} />
     <Overlay6 />
     <Html5Audio src={staticFile('audio/one-second-late.mp3')} />
   </AbsoluteFill>

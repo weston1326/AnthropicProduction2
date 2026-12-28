@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {Figure, type Build, type Hand, type Pose} from '../three/figure';
+import {Figure, Tube, type Build, type Hand, type Pose} from '../three/figure';
 import {mesh, rbox, std, swingDoor} from '../three/room';
 import type {Stage} from '../three/stage';
 import * as T from '../three/textures';
@@ -54,7 +54,7 @@ export const flip = (p: Pose): Pose => {
 // ---------------------------------------------------------------- surfaces
 
 /** Old square tiles, `n` to a side, with dark joints and years of water running down them. */
-const tiled = (n: number, seed: number, grout: string, color: (i: number, j: number, r: number) => P3, runs = 0) => {
+export const tiled = (n: number, seed: number, grout: string, color: (i: number, j: number, r: number) => P3, runs = 0) => {
   const paint = (bump: boolean) =>
     T.tex(1024, 1024, (g, w, h) => {
       const R = rng(seed);
@@ -199,7 +199,7 @@ const marker = () =>
   });
 
 /** A flat piece of wall, `x0..x1` along it and `y0..y1` up, whose pattern runs on into its neighbours. */
-const sheet = (x0: number, y0: number, x1: number, y1: number, module: number) => {
+export const sheet = (x0: number, y0: number, x1: number, y1: number, module: number) => {
   const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
   const {position: p, uv} = g.attributes;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / module, p.getY(i) / module);
@@ -524,6 +524,46 @@ class Shards {
   }
 }
 
+/** The running tap: one stream down to the hands, and what is left of it below them. */
+class Water {
+  readonly group = new THREE.Group();
+  private stream = new Tube(16, 12);
+  private runs = Array.from({length: 5}, () => new Tube(18, 8));
+  private drops: THREE.InstancedMesh;
+  constructor(mat: THREE.Material) {
+    for (const t of [this.stream, ...this.runs]) this.group.add(new THREE.Mesh(t.geo, mat));
+    this.drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), mat, 46);
+    this.drops.frustumCulled = false;
+    this.group.add(this.drops);
+  }
+  /** `on` 0..1 opens the tap. The water lands on hands at height `y`, or in the bowl. */
+  set(t: number, on: number, y = 0.945) {
+    this.group.visible = on > 0.01;
+    if (!this.group.visible) return;
+    const line = (x: number, z: number, y0: number, y1: number, n: number, seed: number, w: number) =>
+      Array.from({length: n}, (_, i) => v(x + w * (i / n) * n1((i * 2.4) / n - t * 16, seed), lerp(y0, y1, i / (n - 1)), z + w * (i / n) * n1((i * 2.4) / n - t * 16, seed + 9)));
+    this.stream.set(line(0, -0.2, 0.972, y, 16, 3, 0.003), (u) => 0.0082 * on * (1 - 0.32 * u + 0.12 * n1(u * 7 - t * 30, 5)));
+    const hands = y > 0.85;
+    this.runs.forEach((r, i) => {
+      const x = (i - 2) * 0.026 + 0.008 * n1(t * 2.1, i);
+      const z = -0.225 - 0.02 * ((i * 2) % 3);
+      r.set(line(x, z, 0.885, 0.768, 18, i + 20, 0.012), (u) => (hands ? on : 0.001) * 0.0036 * (0.75 + 0.5 * n1(u * 6 - t * 24, i * 7)) * (1 - 0.3 * u));
+    });
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    for (let i = 0; i < this.drops.count; i++) {
+      const [life, k] = [0.3 + 0.12 * ((i * 0.37) % 1), i * 0.618];
+      const n = Math.floor(t / life + k);
+      const u = (t / life + k - n) * life;
+      const a = 6.283 * ((n * 0.754 + i * 0.317) % 1);
+      const f = 0.12 + 0.34 * Math.abs((n * 0.529 + i * 0.713) % 1);
+      const s = on * (0.0011 + 0.0016 * Math.abs((n * 0.281 + i * 0.443) % 1));
+      this.drops.setMatrixAt(i, m.compose(v(Math.cos(a) * f * u, y - 0.004 + f * 1.4 * u - 4.9 * u * u, -0.21 + Math.sin(a) * f * u * 0.7), q, v(s, s * 1.5, s)));
+    }
+    this.drops.instanceMatrix.needsUpdate = true;
+  }
+}
+
 // ---------------------------------------------------------------- the rooms
 
 export interface Side {
@@ -535,6 +575,7 @@ export interface Side {
   tube: THREE.MeshBasicMaterial;
   cord: THREE.Group;
   hall: THREE.Group;
+  water: Water;
 }
 
 const COPIES = 6;
@@ -584,6 +625,7 @@ export class Bath {
     const cloth = std({color: '#8d9592', bumpMap: T.weave([9, 9]), bumpScale: 0.7, roughness: 0.97, side: THREE.DoubleSide});
     const plastic = std({color: '#0c0c0e', roughness: 0.3, envMap: env, envMapIntensity: 0.5});
     const sign = std({map: lettering(), roughness: 0.5});
+    const wet = std({color: '#e4f0fa', roughness: 0.05, envMap: env, envMapIntensity: 1.9, transparent: true, opacity: 0.42});
     const cc = document.createElement('canvas');
     cc.width = 640;
     cc.height = 280;
@@ -715,7 +757,9 @@ export class Bath {
       hall.add(lit);
       const boards = mesh(new THREE.PlaneGeometry(1.15, 2.4), wood, hall, [-W - 0.575, 0, -DOORMID]);
       boards.rotation.x = -Math.PI / 2;
-      return {group: g, near, open, tube, cord, hall};
+      const water = new Water(wet);
+      g.add(water.group);
+      return {group: g, near, open, tube, cord, hall, water};
     };
     this.his = side();
     this.yours = side();
@@ -723,6 +767,7 @@ export class Bath {
 
     // the rooms behind your door
     this.yours.open(1.72);
+    this.yours.water.group.visible = false;
     for (let i = 1; i <= COPIES; i++) {
       const c = this.yours.group.clone();
       c.position.copy(next(i));
@@ -786,6 +831,9 @@ const built = new WeakMap<Stage, Bath>();
 /** The set, built the first time a shot needs it. */
 export const bath = (s: Stage): Bath => {
   let b = built.get(s);
-  if (!b) built.set(s, (b = new Bath(s)));
+  if (!b) {
+    built.set(s, (b = new Bath(s)));
+    for (const o of s.extra.children) o.visible = false;
+  }
   return b;
 };

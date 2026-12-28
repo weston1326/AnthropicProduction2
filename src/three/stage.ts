@@ -294,6 +294,6 @@ export class Stage {
           const b = p.applyMatrix4(prev);
           moved = Math.max(moved, Math.hypot((a.x - b.x) * 540, (a.y - b.y) * 960));
         }
-    this.post.render(this.scene, this.cam, moved > 1.5 && !look.glitch ? prev : null, look, {focus: Math.max(0.05, focus), blur: c.blur ?? 22, max: 26}, this.beams, t, (frame % 977) + 1);
+    this.post.render(this.scene, this.cam, moved > 1.5 && !look.glitch ? prev : null, look, {focus: Math.max(0.05, focus), blur: c.blur ?? 22, max: 26}, this.beams, t, (((frame % 977) + 977) % 977) + 1);
   }
 }
