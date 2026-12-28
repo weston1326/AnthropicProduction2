@@ -53,6 +53,7 @@ Studied from frames, cut timing, and transcripts. Views as of 2026-12-25.
 - E. [Appalachia Horror](https://www.tiktok.com/@appalachia.horror/video/7721850215636028685), 785K: opens on the audience's last choice
 - F. [Night Rules](https://www.tiktok.com/@night.rules.stories/video/7701751346415897863), 725K: same formula as A in a new location
 - G. [Dark Stick Stories](https://www.tiktok.com/@dark.stick.storie/video/7699183778077412615), 571K: Mom at the door while Mom texts "it's not me"
+- H. [No crew tonight](https://www.instagram.com/reel/Dhdjxp1P225/), our own video 03 (`out/03-no-crew-tonight.mp4`, notes in `notes/03-no-crew-tonight.md`), posted 2026-12-27, no views yet: slow zoom-out opening, two sources that disagree (safety card or captain), an almost human villain, last picture loops into the first
 
 ## Ending (choose one per video)
 Default to the comment choice. Use the part 2 card only if it fits the story better:
