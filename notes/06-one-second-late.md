@@ -36,7 +36,7 @@
 - The clock at the top says 12:50 for the first 47 seconds. That is what 02:51 looks like in a mirror. The little clock next to the sink says the same.
 - The sign behind you is backwards the first time you see it (0:07). In the mirror you can read it.
 - His light is warm and his door has a hallway behind it. Your light is cold and your door is shut.
-- Your hand never comes back. The ones in the doorways are missing the same hand. The ones that grab you are not.
+- Your hand stays gone until the video starts over. The ones in the doorways are missing the same hand. The ones that grab you are not.
 - At 0:48 the start of the video plays again from his side. Now you are the one who moves first.
 - The whispered "me" comes back one second later, from behind the glass.
 - When the lamp goes out, there are more eyes than there should be (1:06).
@@ -54,7 +54,7 @@ YouTube title: Your Reflection Is One Second Late
 
 ## Rebuild
 
-The render takes about 25 minutes in a cloud session when it is split into three parts that run together.
+The render takes about 20 minutes in a cloud session when it is split into three parts that run together.
 
 ```bash
 npm install
