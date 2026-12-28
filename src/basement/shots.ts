@@ -7,7 +7,7 @@ import type {Cam, Shot, Stage} from '../three/stage';
 import {clamp, ein, eout, hit, lerp, mix, n1, ss, v, V3} from '../three/util';
 import {DEEP, GAP, hall, HOOK, house, inside, LAMP, outside, SEAT, WINDOW, type House} from './house';
 import {alert, cameras, viewer} from './screens';
-import {at, back, blink as blinked, bolt, buzz, dark, END, fourth, freeze, lampoff, lower, notif, NOW, rule1, steps, storyClock, test, THEN, until} from './timeline';
+import {at, back, blink as blinked, bolt, buzz, dark, END, fourth, freeze, lampoff, lower, notif, NOW, rule1, steps, storyClock, test, THEN} from './timeline';
 
 const WARM = '#ffb063';
 const COOL = '#9dbcff';

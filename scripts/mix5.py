@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sound import ROOMS, ROOT, SR, TONE, air, clear, click, colour, db, env, filt, finish, fx, lay, level_of, load, ramp, say, start, stereo, whoosh
+from sound import ROOMS, ROOT, SR, TONE, air, clear, click, colour, db, filt, finish, fx, lay, level_of, load, ramp, say, start, stereo, whoosh
 
 T = json.loads((ROOT / 'src/basement/timeline.json').read_text())
 CUES = {c['id']: c for c in T['voice']}
@@ -64,7 +64,7 @@ for t, src, gain, fout in (
     (73.0, 24.0, -2, 1.5),
 ):
     lay(music, song, t, min(t + (SWELL if fout < 0.1 else 3.6), END), src, gain, fin=0.003, fout=fout)
-for t, gain in ((10.95, 0), (63.05, 2), (END, 4)):  # a chord played backwards, into the next cut
+for t, gain in ((NOTIF, 0), (63.05, 2), (END, 4)):  # a chord played backwards, into the next cut
     lay(music, song, t - 2.05, t, 20.4, gain, fin=0.4, fout=0.01)
 lay(music, song, 24.9, GAP - 0.1, 95.45 - (GAP - 0.1 - 24.9), -1, fin=1.8, fout=0.01)  # climbs while it follows you, and stops at the crack
 music *= ramp([(0, 1), (24.9, 1), (25, 0.35), (GAP, 1.1), (GAP + 0.01, 1), (END, 1)])
