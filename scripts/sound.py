@@ -14,15 +14,22 @@ ROOT = Path(__file__).resolve().parent.parent
 SR = 48000
 N = 0
 T0 = 0.0  # film time of the first sample
+CUTS = ()  # stretches of film time that are not in the video
 voice = sfx = np.zeros((0, 2))
 
 
-def start(end, begin=0.0):
-    """Empty voice and effect tracks for a video that runs from film time `begin` to `end`, in seconds."""
-    global N, T0, voice, sfx
-    N, T0 = round((end - begin) * SR), begin
+def start(end, begin=0.0, cuts=()):
+    """Empty voice and effect tracks for a video that runs from film time `begin` to `end`, in seconds, without the `cuts`."""
+    global N, T0, CUTS, voice, sfx
+    T0, CUTS = begin, cuts
+    N = round(clock(end) * SR)
     voice, sfx = np.zeros((N, 2)), np.zeros((N, 2))
     return N, voice, sfx
+
+
+def clock(t):
+    """Seconds into the video at film time `t`."""
+    return t - T0 - sum(max(0, min(t, b) - a) for a, b in CUTS)
 
 
 def db(x):
@@ -53,7 +60,7 @@ def env(x, win=0.01):
 def ramp(points):
     """Automation line through (second, value) points."""
     ts, vs = zip(*points)
-    return np.interp(T0 + np.arange(N) / SR, ts, vs)
+    return np.interp(np.arange(N) / SR, [clock(t) for t in ts], vs)
 
 
 def edges(x, a=0.004, b=0.02):
@@ -83,8 +90,10 @@ def space(x, secs, wet, lo=200, hi=3500):
     return out + wet * np.stack([fftconvolve(np.pad(x[:, k], (0, 1)), ir[:, k])[: len(out)] for k in (0, 1)], 1)
 
 
-def put(bus, x, t):
-    i = round((t - T0) * SR)
+def put(bus, x, t, lead=0.0):
+    """Adds `x` so that the moment `lead` seconds into it falls on film time `t`."""
+    assert not any(a <= t < b for a, b in CUTS), f'the sound at {t:.2f} falls into a cut'
+    i = round((clock(t) - lead) * SR)
     if i < 0:
         x, i = x[-i:], 0
     n = min(len(x), len(bus) - i)
@@ -105,7 +114,7 @@ def fx(name, t, level, pan=0.0, a=0.0, b=None, rate=1.0, lo=30, hi=None, drive=0
         x = x / env(x).max()
     k = int(np.argmax(env(x)))
     x = stereo(edges(x, b=fade) * db(level), pan)
-    put(sfx if bus is None else bus, space(x, 0.7, room) if room else x, t - (k / SR if sync == 'peak' else 0))
+    put(sfx if bus is None else bus, space(x, 0.7, room) if room else x, t, k / SR if sync == 'peak' else 0)
 
 
 def air(t, level, dur=0.42, f=(500, 2600), pan=0.0, seed=1):
@@ -116,7 +125,7 @@ def air(t, level, dur=0.42, f=(500, 2600), pan=0.0, seed=1):
     shape = np.where(u < 0.55, (u / 0.55) ** 2.2, ((1 - u) / 0.45) ** 1.6)
     low, high = (filt(rng.standard_normal(n), c * 0.6, c * 1.7) for c in f)
     x = (low / low.std() * (1 - shape) + high / high.std() * shape) * shape
-    put(sfx, stereo(x / env(x).max() * db(level), pan), t - 0.55 * dur)
+    put(sfx, stereo(x / env(x).max() * db(level), pan), t, 0.55 * dur)
 
 
 def whoosh(t, level=-15, right=True, seed=1):
@@ -136,7 +145,7 @@ def hit(t, level, tail=1.3, rate=1.0):
 # ---------------------------------------------------------------- voices
 
 TONE = 'highpass=f=70,equalizer=f=220:t=q:w=1:g=1.5,equalizer=f=3400:t=q:w=1.2:g=2.5,acompressor=threshold=-26dB:ratio=3:attack=6:release=110,deesser=i=0.25'
-ROOMS = {'phone': (0.35, 0.25), 'whisper': (0.9, 0.4)}
+ROOMS = {'phone': (0.35, 0.25), 'whisper': (0.9, 0.4), 'door': (0.4, 0.3)}
 
 
 def colour(x, kind):
@@ -144,6 +153,8 @@ def colour(x, kind):
     if kind == 'phone':
         y = filt(x, 380, 3300, 3)
         return np.tanh(2.2 * y / np.abs(y).max())
+    if kind == 'door':
+        return filt(x, 240, 3400)
     return filt(x, 130, 5200) if kind == 'whisper' else x
 
 
@@ -157,11 +168,12 @@ def say(x, t, level, room=None):
 
 def lay(music, song, t0, t1, src, gain, rate=1.0, fin=0.02, fout=0.05):
     """Lays the song from `src` seconds in over t0..t1."""
-    x = song[int(src * SR) : int((src + (t1 - t0) * rate) * SR) + 1]
+    secs = clock(t1) - clock(t0)
+    x = song[int(src * SR) : int((src + secs * rate) * SR) + 1]
     if rate != 1:
         x = np.interp(np.arange(0, len(x) - 1, rate), np.arange(len(x)), x)
-    x = edges(x[: int((t1 - t0) * SR)], fin, fout) * db(gain)
-    i = round((t0 - T0) * SR)
+    x = edges(x[: int(secs * SR)], fin, fout) * db(gain)
+    i = round(clock(t0) * SR)
     music[i : i + len(x)] += x[: N - i]
 
 
@@ -204,7 +216,7 @@ def finish(mix, wav, name):
 
 
 def level_of(x, a, b):
-    return 10 * np.log10((x[round((a - T0) * SR) : round((b - T0) * SR)] ** 2).mean() + 1e-12)
+    return 10 * np.log10((x[round(clock(a) * SR) : round(clock(b) * SR)] ** 2).mean() + 1e-12)
 
 
 def clear(cues, voice, world, less={}):

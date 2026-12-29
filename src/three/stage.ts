@@ -22,6 +22,8 @@ export interface Cam {
 }
 export interface Shot {
   t0: number;
+  /** When it ends, if the next one starts later: what lies between is not shown. */
+  t1?: number;
   /** Camera at a time; asked twice per frame so motion blur can compare. */
   cam: (t: number, s: Stage) => Cam;
   /** Puts everything in place; must not depend on earlier frames. */
@@ -259,7 +261,7 @@ export class Stage {
     let i = shots.length - 1;
     while (i > 0 && t < shots[i].t0 - 1e-4) i--;
     const s = shots[i];
-    const end = shots[i + 1]?.t0 ?? 1e9;
+    const end = s.t1 ?? shots[i + 1]?.t0 ?? 1e9;
     this.reset(t);
     const look = {...LOOK, ...(s.set(t, this) ?? {})};
     const W = 0.13;

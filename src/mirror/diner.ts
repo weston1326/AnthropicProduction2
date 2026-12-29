@@ -17,7 +17,7 @@ export const FAR = {x: -3.5, z: 1.3};
 const GLASS = {y0: 0.84, y1: 2.45};
 
 /** Yellow boxes with black letters. From in here you should see the back of them, but on your side of the mirror they read just fine. */
-const letters = () =>
+export const letters = () =>
   T.tex(1200, 400, (g, w, h) => {
     g.fillStyle = '#0b0906';
     g.fillRect(0, 0, w, h);

@@ -594,6 +594,8 @@ export class Bath {
   readonly fog = new Fog();
   readonly cut = new THREE.Group();
   readonly ring: THREE.Mesh;
+  /** Light under your door. `Stage.room` colours it and puts feet in it. */
+  readonly under = new THREE.Group();
   readonly shards: Shards;
   readonly hallGlow = new THREE.MeshBasicMaterial({map: hallLight()});
   readonly smear = new THREE.MeshBasicMaterial({map: smudges(), transparent: true, depthWrite: false, side: THREE.DoubleSide});
@@ -779,6 +781,13 @@ export class Bath {
       x.add(c);
     }
     this.yours.open(0);
+
+    // the light under the door of the first house, laid at yours
+    this.under.add(s.room.strip.clone(), s.room.spill.clone());
+    this.under.children.forEach((o, i) => o.position.set(0, i ? 0.004 : 0.009, i ? 0.74 : 0.002));
+    this.under.position.set(-W + 0.004, 0, DOORMID);
+    this.under.rotation.y = Math.PI / 2;
+    x.add(this.under);
 
     // the glass itself
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(PANE.x * 2, PANE.y1 - PANE.y0), this.smear);

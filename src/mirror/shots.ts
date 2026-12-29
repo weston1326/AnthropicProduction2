@@ -6,8 +6,8 @@ import {blink} from '../three/shots';
 import type {Cam, Shot, Stage} from '../three/stage';
 import {clamp, ein, eout, hit, lerp, mix, n1, ss, v, V3} from '../three/util';
 import {Bath, bath, CORD, D, DOORMID, flip, H, next, pen, SIGN, W} from './bath';
-import {COUNTER, diner, type Diner, FAR} from './diner';
-import {again, blinks, breath, crack, END, first, fling, flips, gone, hud, lag, lamps, late, miss, moves, off, open, pull, run, slam, START, stop, tap, tilt, turn, vest, wave, write} from './timeline';
+import {COUNTER, diner, FAR, letters, type Diner} from './diner';
+import {again, at, breath, crack, END, fling, flips, gone, hud, knock, lag, lamps, late, miss, moves, no, off, open, pound, pull, run, slam, START, stop, tap, turn, twist, vest, wave, write} from './timeline';
 
 type P3 = [number, number, number];
 const WARM = '#ffe2bb';
@@ -39,6 +39,7 @@ const WAVE: Grip = {to: [-0.25, 1.46, 0.33], pole: [-0.6, -1, -0.1], dir: [-0.05
 const PANE: Grip = {to: [-0.26, 1.47, 0.612], pole: [-0.5, -1, 0], dir: [-0.02, 1, 0.02], palm: [0, 0, 1], curl: 0.02, spread: 0.3};
 const LOOK: Grip = {to: [-0.03, 1.38, 0.37], pole: [-0.8, -1, 0.1], dir: [-0.06, 1, 0.14], palm: [0.3, 0.05, -1], curl: 0.2, spread: 0.24};
 const STUMP: Grip = {...LOOK, to: [-0.235, 1.43, 0.42], dir: [0.05, 1, 0.12]};
+const FIST: Grip = {to: [-0.23, 1.6, 0.33], pole: [-0.7, -1, -0.2], dir: [0.05, 0.35, 1], palm: [0.5, -0.9, 0.2], curl: 1.65, spread: 0};
 const RUB: Grip = {to: [-0.05, 1.545, 0.25], pole: [-1, -0.5, 0.3], dir: [0.42, 1, -0.05], palm: [0.2, 0.1, -1], curl: 1.15, spread: 0.04};
 
 // ---------------------------------------------------------------- what you do, and what the mirror makes of it
@@ -107,10 +108,16 @@ const jim = (t: number): Pose => {
 };
 
 // The game: whatever he does, you have to do.
-const rolls = (t: number, d: (i: number) => number): number =>
-  lerp(0, 0.4, ss(tilt[d(-1)], tilt[d(-1)] + 0.42, t)) + snap(t, 0, [moves[0] + d(0), -0.78], [moves[1] + d(1), 0.04], [moves[2] + d(2), -0.76], [moves[3] + d(3), -0.02], [moves[4] + d(3), -0.42]);
-const hisRoll = (t: number) => rolls(t, (i) => (i < 0 ? 0 : 0));
-const yourRoll = (t: number) => rolls(t, (i) => (i < 0 ? 1 : lag[i]));
+const rolls = (t: number, by: number[]) => snap(t, 0, ...moves.map((m, i): [number, number] => [m + by[i], i % 2 ? 0.04 : -0.78]));
+const hisRoll = (t: number) => rolls(t, moves.map(() => 0));
+const yourRoll = (t: number) => rolls(t, lag);
+/** Shaking your head, slowly. The pupils stay where they are. */
+const shaking = (t: number, a: number): Pick<Pose, 'head' | 'eyes'> => {
+  const yaw = 0.52 * Math.sin((t - a) * 8.6) * ss(a, a + 0.14, t) * (1 - ss(a + 0.86, a + 1.08, t));
+  return {head: [yaw, 0.03, 0], eyes: {x: -0.75 * yaw}};
+};
+/** How far you have turned to the door, at the moment that counts. */
+const heed = (t: number) => eout(at('shout'), at('shout') + 0.16, t) * (1 - eout(miss + 0.44, miss + 0.6, t));
 const REST: Partial<Pose> = {lean: 0.12, curve: 0.6, foot: FEET, R: SINK, L: left(SINK)};
 /** Him, at the glass, setting the pace. */
 const leader = (t: number, o: Partial<Pose> = {}): Pose => ({
@@ -119,7 +126,7 @@ const leader = (t: number, o: Partial<Pose> = {}): Pose => ({
   ...REST,
   head: [0, 0.02, hisRoll(t)],
   L: blend(left(SINK), left(PANE), eout(miss, miss + 0.13, t)),
-  eyes: {...PIN, size: 0.17, open: blink(t, blinks[0] + 0.1, blinks[0] + 0.34, moves[2] + 0.12)},
+  eyes: {...PIN, size: 0.17, open: blink(t, moves[1] + 0.12)},
   ...o,
 });
 /** You, keeping up. Your right hand comes up too late. */
@@ -131,9 +138,9 @@ const follower = (t: number, o: Partial<Pose> = {}): Pose => {
     at: [0, 0, Z],
     yaw: Math.PI,
     ...REST,
-    head: [-0.24 * back, 0.02 + 0.13 * back, -yourRoll(t) * (1 - back)],
+    head: [1.15 * heed(t) - 0.24 * back, 0.02 + 0.13 * back, -yourRoll(t) * (1 - back) * (1 - heed(t))],
     R: blend(blend(SINK, PANE, reach), shift(LOOK, shiver * Math.sin(t * 71), shiver * Math.sin(t * 83)), back),
-    eyes: {...WIDE, size: lerp(0.27, 0.12, ss(miss + 0.1, miss + 0.4, t)), open: blink(t, blinks[1] + 0.1, blinks[1] + 0.34, moves[2] + lag[2] + 0.12) * lerp(1, 1.16, ss(miss + 0.1, miss + 0.3, t)), x: 0.55 * ss(miss + 0.25, miss + 0.5, t) * (1 - back), y: -0.3 * back},
+    eyes: {...WIDE, size: lerp(0.27, 0.12, ss(miss + 0.1, miss + 0.4, t)), open: blink(t, moves[1] + lag[1] + 0.12) * lerp(1, 1.16, ss(miss + 0.1, miss + 0.3, t)), x: 0.55 * Math.max(heed(t), ss(miss + 0.5, miss + 0.7, t)) * (1 - back), y: -0.3 * back},
     ...o,
   };
 };
@@ -195,7 +202,10 @@ const begin = (s: Stage, t: number, o: Mood = {}): Bath => {
   b.smear.color.setScalar(clamp(Math.max(his, yours)));
   b.fog.set(t, fog);
   b.fog.group.visible = fog > 0;
-  b.ring.visible = false;
+  b.ring.visible = b.under.visible = false;
+  b.ring.position.set(SIGN.x, SIGN.y, D - 0.05);
+  b.ring.rotation.set(0, 0, 0);
+  b.ring.scale.set(1, 1, 1);
   b.tick(Math.floor(t * 2) % 2 === 0);
   if (!o.bare) {
     // the first lamp has the finer shadow map: it goes to whoever the shot is about
@@ -273,21 +283,25 @@ const serve = (s: Stage, t: number, on = 1): Diner => {
 
 // ---------------------------------------------------------------- shots that come back later
 
-const TIRED: Shot = {
-  t0: 6.55,
-  cam: (t) => ({...closeOnYou(ss(6.55, 8, t), 0.6), blur: 7}),
+const NOTICE: Shot = {
+  t0: open[5],
+  cam: (t) => ({pos: v(-0.2, 1.5, lerp(-0.52, -0.46, ss(open[5], open[6], t))), look: v(-0.03, lerp(1.52, 1.56, eout(-1.3, -0.95, t)), 0.4), fov: 43 - 5 * eout(-1.1, -0.8, t), focus: v(0, 1.62, 0.42), blur: 8, shake: 0.6}),
+  set: (t, s) => {
+    const b = begin(s, t, {bare: true, amb: 0.3});
+    washing(b, t);
+    b.he.group.visible = false;
+    s.spot({from: v(0.02, 2.17, 0.1), to: v(0, 0.9, 0.3), color: COOL, power: 6.2, angle: 0.62, soft: 0.9, radius: 3, bias: 0.012});
+    s.point({at: v(0.5, 1.9, 1.7), color: COOL, power: 1.2});
+  },
+};
+const YOURSHAKE: Shot = {
+  t0: 25.8,
+  cam: (t) => ({...closeOnYou(ss(25.8, 27, t), 0.58), blur: 8}),
   set: (t, s) => {
     const b = begin(s, t, {side: 1});
     b.he.group.visible = false;
-    b.you.pose(me(t));
-  },
-};
-const YOURTILT: Shot = {
-  t0: 25.42,
-  cam: (t) => ({...closeOnYou(ss(25.4, 26.7, t), 0.58), blur: 8}),
-  set: (t, s) => {
-    const b = begin(s, t, {side: 1});
-    b.you.pose(follower(t));
+    const {head, eyes} = shaking(t, no[1]);
+    b.you.pose(follower(t, {head, eyes: {...WIDE, size: 0.2, ...eyes}}));
   },
 };
 const HANDGONE: Shot = {
@@ -324,6 +338,27 @@ const caught = (i: number, was: Shot, T: number): Shot => ({
 });
 
 // ---------------------------------------------------------------- the door, and what is behind it
+
+/** The word itself, in "You're HIS". */
+const HIS = at('his') + 0.35;
+/** His neck, on the way round to you. */
+const cracks = [54.66, 54.8, 54.94];
+/** Right after the second knock. */
+const KNOCKING = 21.95;
+/** Somebody stands behind your door and hits it. */
+const caller = (s: Stage, b: Bath, t: number) => {
+  const shut = 0.012 * jolt(t, [...knock, ...pound], 0.07);
+  b.yours.open(shut);
+  b.under.visible = true;
+  s.room.leak(new THREE.Color('#ffb060').multiplyScalar(2.4));
+  s.room.feet([-0.15, 0.09], 0.05);
+};
+/** You at the sink, turned round to the door by `k`. */
+const turned = (b: Bath, k: number, o: Partial<Pose> = {}): Pose => {
+  const p = follower(20, {yaw: Math.PI + 0.85 * k, eyes: WIDE, ...o});
+  const [x, y, z] = facing(b.you, p, v(-W, 1.4, DOORMID));
+  return {...p, head: [x * k, y * k, z * k]};
+};
 
 const standing = (i: number, o: Partial<Pose> = {}): Pose => {
   const n = next(i);
@@ -436,18 +471,8 @@ export const SHOTS: Shot[] = [
       s.point({at: v(0.5, 1.9, 1.7), color: COOL, power: 1.2});
     },
   },
-  {
-    // you notice something.
-    t0: open[5],
-    cam: (t) => ({pos: v(-0.2, 1.5, lerp(-0.52, -0.46, ss(open[5], open[6], t))), look: v(-0.03, lerp(1.52, 1.56, eout(-1.3, -0.95, t)), 0.4), fov: 43 - 5 * eout(-1.1, -0.8, t), focus: v(0, 1.62, 0.42), blur: 8, shake: 0.6}),
-    set: (t, s) => {
-      const b = begin(s, t, {bare: true, amb: 0.3});
-      washing(b, t);
-      b.he.group.visible = false;
-      s.spot({from: v(0.02, 2.17, 0.1), to: v(0, 0.9, 0.3), color: COOL, power: 6.2, angle: 0.62, soft: 0.9, radius: 3, bias: 0.012});
-      s.point({at: v(0.5, 1.9, 1.7), color: COOL, power: 1.2});
-    },
-  },
+  // you notice something.
+  NOTICE,
   {
     // His hands. They were late.
     t0: open[6],
@@ -483,12 +508,13 @@ export const SHOTS: Shot[] = [
       const p = flip(me(t - late));
       b.he.pose({...p, eyes: {...p.eyes, size: 0.17, cut: 1.5}});
     },
+    t1: 6.55,
     exit: 'whipR',
   },
-  {...TIRED, enter: 'whipR'},
   {
     // So you do it again.
     t0: 8.0,
+    enter: 'whipR',
     cam: (t) => ({pos: v(lerp(1.1, 1.0, ss(8, 9.9, t)), 1.64, lerp(1.36, 1.26, ss(8, 9.9, t))), look: v(0.12, 1.5, 0), fov: 44, focus: mix(v(0.25, 1.55, 0.31), v(0, 1.65, -0.45), ss(9.1, 9.5, t)), blur: 11, shake: 0.6}),
     set: (t, s) => {
       const b = begin(s, t);
@@ -544,24 +570,25 @@ export const SHOTS: Shot[] = [
     // And it writes three rules.
     const [a, z] = write[r];
     const t0 = r ? a - 0.1 : 16.86;
-    const end = r < 2 ? write[r + 1][0] - 0.1 : 24.12;
+    const end = r < 2 ? write[r + 1][0] - 0.1 : KNOCKING;
     const from: Cam[] = [
-      {pos: v(-0.16, 1.7, 0.92), look: v(-0.005, 1.735, 0), fov: fit(0.52, 0.93)},
-      {pos: v(0.2, 1.62, 0.86), look: v(-0.02, 1.62, 0), fov: fit(0.5, 0.88)},
-      {pos: v(0.02, 1.5, 0.92), look: v(0.022, 1.485, 0), fov: fit(0.64, 0.92)},
+      {pos: v(-0.3, 1.78, 0.42), look: v(-0.13, 1.8, 0), fov: fit(0.34, 0.45)},
+      {pos: v(0.42, 1.56, 0.66), look: v(-0.05, 1.64, 0), fov: fit(0.46, 0.8)},
+      {pos: v(-0.2, 1.36, 0.6), look: v(-0.02, 1.42, 0), fov: fit(0.5, 0.64)},
     ];
     const to: Cam[] = [
-      {pos: v(-0.09, 1.72, 0.84), look: v(-0.005, 1.74, 0), fov: fit(0.49, 0.85)},
-      {pos: v(0.13, 1.61, 0.8), look: v(-0.02, 1.61, 0), fov: fit(0.48, 0.81)},
+      {pos: v(-0.03, 1.72, 0.84), look: v(-0.005, 1.74, 0), fov: fit(0.49, 0.85)},
+      {pos: v(0.1, 1.61, 0.78), look: v(-0.02, 1.61, 0), fov: fit(0.48, 0.79)},
       {pos: v(0.03, 1.56, 1.22), look: v(0.02, 1.475, 0), fov: fit(0.72, 1.24)},
     ];
     return {
       t0,
       enter: r ? undefined : 'push',
+      exit: r < 2 ? undefined : 'whipL',
       cam: (t) => {
-        const k = r < 2 ? ss(t0, end, t) : ss(z - 0.35, z + 0.15, t);
+        const k = ss(t0, end - 0.1, t);
         const [p, q] = [from[r], to[r]];
-        return {pos: mix(p.pos, q.pos, k), look: mix(p.look, q.look, k), fov: lerp(p.fov, q.fov, k), focus: v(0, 1.6, -0.01), blur: 9, shake: 0.5};
+        return {pos: mix(p.pos, q.pos, k), look: mix(p.look, q.look, k), fov: lerp(p.fov, q.fov, k), focus: v(0, 1.6, -0.01), blur: 9, shake: 0.7};
       },
       set: (t, s) => {
         const b = begin(s, t, {his: 0.34, yours: 0.95, hall: 0.35, fog: 1, amb: 0.1});
@@ -589,37 +616,47 @@ export const SHOTS: Shot[] = [
     };
   }),
   {
-    // It tilts its head.
-    t0: 24.12,
-    enter: 'push',
-    cam: (t) => ({...closeOnHim(ss(24.1, 25.4, t), 0.58), blur: 8}),
+    // Three knocks. They come from your side.
+    t0: KNOCKING,
+    enter: 'whipL',
+    cam: (t) => ({pos: v(lerp(1.14, 1.02, ss(KNOCKING, 23.3, t)), 1.62, 0.3), look: v(-W, 0.95, 1.5), fov: 54 - 3 * eout(22.72, 22.95, t), focus: v(-W, 1.1, DOORMID), blur: 7, shake: 1.2}),
     set: (t, s) => {
-      const b = begin(s, t, {fog: 0.3 * (1 - ss(24.1, 25.4, t))});
-      b.you.group.visible = false;
-      b.he.pose(leader(t));
+      const b = begin(s, t, {hall: 0, aim: v(-0.8, 0.7, 1.6), side: 1});
+      b.he.group.visible = false;
+      caller(s, b, t);
+      b.you.pose(turned(b, eout(KNOCKING + 0.12, 22.5, t)));
     },
   },
-  YOURTILT,
   {
-    t0: 26.66,
-    cam: (t) => ({...closeOnHim(0.6 + 0.4 * ss(26.6, 27.5, t), 0.54), blur: 9}),
+    // In the mirror that door is open, and nobody is there.
+    t0: 23.3,
+    enter: 'push',
+    cam: (t) => ({pos: v(lerp(0.8, 0.74, ss(23.3, 24.6, t)), 1.6, lerp(0.8, 0.7, ss(23.3, 24.6, t))), look: v(-0.35, 1.42, -0.9), fov: 50, focus: mix(v(0, 1.65, -Z), v(-W, 1.2, -DOORMID), ss(23.55, 23.85, t)), blur: 7, shake: 0.4}),
+    set: (t, s) => {
+      const b = begin(s, t, {hall: 1.3, fog: 0.3 * (1 - ss(23.3, 24.2, t))});
+      b.you.group.visible = false;
+      b.he.pose(leader(t));
+      b.ring.visible = t > 23.85;
+      b.ring.position.set(-0.86, 1.17, -1.29);
+      b.ring.lookAt(0.77, 1.6, 0.75);
+      b.ring.scale.set(0.62, 2.5, 1).multiplyScalar(1.25 - 0.25 * eout(23.85, 23.98, t));
+    },
+  },
+  {
+    // It shakes its head.
+    t0: 24.6,
+    enter: 'push',
+    cam: (t) => ({...closeOnHim(ss(24.6, 25.8, t), 0.58), blur: 8}),
     set: (t, s) => {
       const b = begin(s, t);
       b.you.group.visible = false;
-      b.he.pose(leader(t));
+      const {head, eyes} = shaking(t, no[0]);
+      b.he.pose(leader(t, {head, eyes: {...PIN, size: 0.17, ...eyes}}));
     },
   },
-  {
-    t0: 27.56,
-    cam: (t) => ({...closeOnYou(0.6 + 0.4 * ss(27.5, 28.4, t), 0.54), blur: 8}),
-    set: (t, s) => {
-      const b = begin(s, t, {side: 1});
-      b.he.group.visible = false;
-      b.you.pose(follower(t));
-    },
-  },
+  YOURSHAKE,
   // Faster.
-  ...([[28.44, 0], [28.72, 1], [28.98, 0], [29.2, 1]] as const).map(([t0, who]): Shot => ({
+  ...([[26.95, 0], [27.23, 1], [27.49, 0], [27.71, 1]] as const).map(([t0, who]): Shot => ({
     t0,
     cam: (t) => {
       const c = (who ? closeOnYou : closeOnHim)(0.5 + ss(t0, t0 + 0.3, t), 0.64);
@@ -634,16 +671,38 @@ export const SHOTS: Shot[] = [
     },
   })),
   {
+    // It does not wait for an answer.
+    t0: 27.93,
+    enter: 'push',
+    cam: (t) => ({pos: v(0.6, 1.3, 1.2), look: v(-W, 0.84 + 0.03 * jolt(t, pound, 0.06), DOORMID + 0.02), fov: 50 - 3 * ss(27.93, 28.4, t), focus: v(-W, 1.1, DOORMID), blur: 7, shake: 2, roll: 0.03 * jolt(t, pound, 0.07)}),
+    set: (t, s) => {
+      const b = begin(s, t, {hall: 0, aim: v(-0.8, 0.7, 1.6), side: 1, yours: stutter(t, [28.16, 28.2], [28.36, 28.39])});
+      b.he.group.visible = b.you.group.visible = false;
+      caller(s, b, t);
+    },
+  },
+  {
+    // You look at the door.
+    t0: 28.38,
+    enter: 'push',
+    cam: (t) => ({...closeOnYou(0.4 + 0.5 * ss(28.4, 29.1, t), 0.66), blur: 8, shake: 1}),
+    set: (t, s) => {
+      const b = begin(s, t, {side: 1});
+      b.he.group.visible = false;
+      b.you.pose(follower(t));
+    },
+  },
+  {
     // Then you miss one.
-    t0: 29.42,
+    t0: 29.06,
     enter: 'push',
     cam: (t) => {
-      const k = ss(29.4, 30.5, t);
+      const k = ss(29, 30.1, t);
       const z = eout(miss + 0.02, miss + 0.24, t);
       return {pos: v(lerp(2.75, 2.6, k), 1.62, 0.06), look: v(0, lerp(1.52, 1.55, z), lerp(0, 0.02, z)), fov: fit(lerp(1.62, 1.46, z), 2.7), focus: v(0.1, 1.6, 0.3), blur: 5, shake: 0.9};
     },
     set: (t, s) => {
-      const b = sawnOpen(s, t, {his: stutter(t, [miss + 0.3, miss + 0.35], [31.4, 31.44]), yours: stutter(t, [miss + 0.12, miss + 0.17], [miss + 0.24, miss + 0.27], [31.1, 31.14])});
+      const b = sawnOpen(s, t, {his: stutter(t, [miss + 0.3, miss + 0.35], [miss + 0.78, miss + 0.82]), yours: stutter(t, [miss + 0.12, miss + 0.17], [miss + 0.24, miss + 0.27], [miss + 0.48, miss + 0.52])});
       b.you.pose(follower(t));
       b.he.pose(leader(t));
     },
@@ -652,7 +711,7 @@ export const SHOTS: Shot[] = [
   {
     // It still has its own.
     t0: gone - 0.08,
-    cam: (t) => ({pos: v(0.27, 1.62, lerp(0.9, 0.8, ss(33.6, 35, t))), look: v(0.11, 1.5, 0), fov: 52, focus: v(0.26, 1.57, -0.02), blur: 9, shake: 0.8}),
+    cam: (t) => ({pos: v(0.27, 1.62, lerp(0.9, 0.8, ss(gone, gone + 1.2, t))), look: v(0.11, 1.5, 0), fov: 52, focus: v(0.26, 1.57, -0.02), blur: 9, shake: 0.8}),
     set: (t, s) => {
       const b = begin(s, t, {yours: 0.9});
       b.you.pose(follower(t, {R: shift(STUMP, 0.004 * n1(t * 9, 3), 0.004 * n1(t * 9, 4))}));
@@ -661,6 +720,23 @@ export const SHOTS: Shot[] = [
       const p = leader(t, {L: {...left(PANE), curl}});
       p.head = facing(b.he, p, v(0.4, 1.62, 0.8), 0.34);
       b.he.pose(p);
+    },
+    exit: 'whipL',
+  },
+  {
+    // Whoever is out there wants in.
+    t0: 33.4,
+    enter: 'whipL',
+    cam: (t) => {
+      const k = 0.1 * ss(33.4, 34.1, t) + 0.8 * eout(34.06, 34.32, t) + 0.1 * ss(34.2, 35.05, t);
+      return {pos: mix(v(1.1, 1.55, 0.2), v(-0.3, 1.22, 1.62), k), look: mix(v(-W, 0.9, 1.55), v(-W, 0.98, DOORMID + 0.2), k).add(v(0, 0.025 * jolt(t, pound, 0.06), 0)), fov: 48, focus: v(-W, 1.0, DOORMID + 0.2), blur: 8, shake: 2.4, roll: 0.03 * jolt(t, pound, 0.07)};
+    },
+    set: (t, s) => {
+      const b = begin(s, t, {hall: 0, aim: v(-0.8, 0.7, 1.6), side: 1, yours: stutter(t, [33.66, 33.7], [34.06, 34.09], [34.64, 34.7])});
+      b.he.group.visible = false;
+      caller(s, b, t);
+      b.you.pose(turned(b, 1, {at: [0.12, 0, Z], R: STUMP}));
+      stump(b);
     },
     exit: 'whipL',
   },
@@ -761,8 +837,8 @@ export const SHOTS: Shot[] = [
       b.he.pose(leader(t, {at: [0.1, 0, -Z], head: [-0.2, 0.02, 0.1], L: left(SINK)}));
     },
   },
-  caught(0, TIRED, 7.72),
-  caught(1, YOURTILT, 26.45),
+  caught(0, NOTICE, -0.9),
+  caught(1, YOURSHAKE, 26.45),
   caught(2, HANDGONE, crack + 0.5),
   {
     t0: hud + 0.22,
@@ -771,52 +847,35 @@ export const SHOTS: Shot[] = [
     set: (t, s) => {
       const b = begin(s, t, {yours: 0.5, hall: 0, side: 1});
       b.he.group.visible = false;
-      b.you.pose(follower(29, {head: [0, 0.02, 0], eyes: {size: lerp(0.24, 0.1, eout(47.45, 47.8, t)), open: lerp(1, 1.2, eout(47.45, 47.8, t)) * blink(t, 47.4)}}));
+      b.you.pose(follower(20, {head: [0, 0.02, 0], eyes: {size: lerp(0.24, 0.1, eout(47.45, 47.8, t)), open: lerp(1, 1.2, eout(47.45, 47.8, t)) * blink(t, 47.4)}}));
     },
   },
   {
-    // He wasn't late. The same evening, from his side: you stop first.
-    t0: first,
-    cam: (t) => across(atTheSink(open[3] + (t - first) * 0.8)),
-    set: (t, s) => {
-      const T = t - first + stop - 0.45;
-      const b = begin(s, t, {his: 1.25, yours: 1.05, hall: 1.3, amb: 0.2, side: 1});
-      washing(b, T);
-      const start = hit(stop + late + 0.3, T, 0.35);
-      const p = flip(me(T - late));
-      b.he.pose({...p, at: [0, 0, -Z - 0.09 * start], lean: p.lean! - 0.22 * start});
-      return {sat: 1.12};
-    },
-  },
-  {
-    // You were early.
-    t0: 50.32,
-    enter: 'push',
-    cam: (t) => ({pos: v(0.74, 1.67, lerp(-1.66, -1.54, ss(50.3, 52, t))), look: v(0.0, 1.48, 0.1), fov: 42, focus: v(0, 1.62, 0.45), blur: 9, shake: 0.6}),
-    set: (t, s) => {
-      const b = begin(s, t, {his: 1.25, yours: 1.05, hall: 1.3, amb: 0.2, side: 1});
-      b.you.pose(me(t - 50.4 + wave, {eyes: {size: 0.17}}));
-      const up = 0.86 * ss(51.4, 51.95, t);
-      b.he.pose(leader(t, {at: [0, 0, -Z - 0.07], lean: -0.04, head: [0, 0.02, 0], L: left(blend(SINK, shift(WAVE, 0.004 * Math.sin(t * 60), 0), up)), eyes: {size: 0.14, open: 1.14}}));
-      return {sat: 1.12};
-    },
-  },
-  {
-    // That's not your reflection. You're his.
-    t0: 52.0,
+    // That's not your reflection. It goes on from the shot before, out through the glass.
+    t0: twist,
     cam: (t) => {
-      const k = ss(52.0, 54.7, t);
-      const a = v(0.0, 1.65, 0.06);
-      const m = v(0.95, 1.66, -0.35);
-      const z = v(0.62, 1.7, -1.72);
-      return {pos: mix(mix(a, m, k), mix(m, z, k), k), look: mix(v(0, 1.64, 0.5), v(0.02, 1.5, 0.05), ss(52, 54, t)), fov: lerp(46, 41, k), focus: v(0, 1.62, 0.42), blur: 9, shake: 0.5};
+      const k = ss(twist, HIS + 0.3, t);
+      const a = v(0.06, 1.665, 0.1);
+      const m = v(0.16, 1.67, -0.5);
+      const z = v(0.52, 1.69, -0.95);
+      return {pos: mix(mix(a, m, k), mix(m, z, k), k), look: mix(v(0, 1.655, 0.42), v(-0.02, 1.52, 0.2), k), fov: lerp(36, 47, k), focus: v(0, 1.62, 0.42), blur: 11, shake: 0.6};
     },
     set: (t, s) => {
-      const b = begin(s, t, {his: 1.15, hall: 1.1, yours: 0.9, open: 1.72, side: 1});
-      b.you.pose(me(20, {R: SINK, L: left(PANE), lean: 0.16, head: [0.04, 0.02, -0.12], eyes: {...WIDE, size: 0.15}}));
-      stump(b);
-      const p = flip(me(20, {R: SINK, lean: 0.1}));
-      b.he.pose({...p, L: left(SINK), R: SINK, head: [0, 0.02, 0.24 * ss(54, 54.6, t)]});
+      const k = ss(twist, twist + 0.9, t);
+      const b = through(s, t, k);
+      b.he.pose({...flip(yoursTruly(t, k)), L: left(SINK), R: SINK, head: [0, 0.02, 0]});
+    },
+  },
+  {
+    // You're HIS.
+    t0: HIS,
+    cam: (t) => ({pos: v(0.64, 1.74, lerp(-2.05, -1.9, ss(HIS, 55.4, t))), look: v(0.0, 1.44, -0.2), fov: 44, focus: v(0, 1.62, -0.62), blur: 6, shake: 0.7}),
+    set: (t, s) => {
+      const b = through(s, t, 1);
+      const p: Pose = {...flip(yoursTruly(t, 1)), L: left(SINK), R: SINK, head: [0, 0.02, 0]};
+      const k = snap(t, 0, ...cracks.map((x, i): [number, number] => [x, [0.34, 0.68, 1][i]]));
+      const h = facing(b.he, p, v(0.64, 1.74, -1.95), 0.16);
+      b.he.pose({...p, head: [h[0] * k, h[1] * k, h[2] * k], eyes: {...PIN, size: 0.17}});
     },
   },
   {
@@ -872,6 +931,46 @@ export const SHOTS: Shot[] = [
     set: (t, s) => asked(s, t),
   },
   {
+    // Do you break the glass?
+    t0: at('break') - 0.06,
+    enter: 'push',
+    cam: (t) => ({pos: v(-0.1, 1.6, lerp(-0.36, -0.31, ss(60.4, 61.9, t))), look: v(-0.11, 1.44, 0.5), fov: 58, focus: v(-0.2, 1.62, 0.24), blur: 6, shake: 0.9}),
+    set: (t, s) => {
+      const b = begin(s, t, {hall: 0, open: 1.72, side: 1});
+      b.he.group.visible = false;
+      const up = eout(60.42, 60.75, t);
+      const tense = 0.004 * up;
+      b.you.pose(follower(20, {lean: 0.12 - 0.06 * up, head: [-0.12, 0.02, 0.06], L: blend(left(SINK), left(shift(FIST, tense * Math.sin(t * 61), tense * Math.sin(t * 73), 0.05 * ss(60.9, 61.8, t))), up), eyes: WIDE}));
+      stump(b);
+    },
+  },
+  {
+    // Or keep copying...
+    t0: at('copying') - 0.06,
+    enter: 'push',
+    cam: (t) => ({pos: v(lerp(2.7, 2.6, ss(61.9, 63.4, t)), 1.5, 0), look: v(0, 0.99, 0), fov: fit(1.46, 2.7), focus: v(0, 1.6, 0.3), blur: 5, shake: 0.6}),
+    set: (t, s) => {
+      const b = sawnOpen(s, t, {side: 1, open: 1.72});
+      const tilt = {head: [0, 0.02, 0.1 + 0.3 * ss(62.7, 63.05, t)] as P3};
+      b.he.pose({...onCord(t, 0), ...tilt});
+      b.you.pose({...flip({...onCord(t, at('copying') + 0.08), ...tilt}), eyes: WIDE});
+      stump(b);
+    },
+  },
+  {
+    // ...me?
+    t0: at('me') - 0.04,
+    cam: (t) => ({pos: v(-0.1, 1.62, lerp(0.07, 0.03, ss(63.4, 64, t))), look: v(-0.11, 1.58, -0.42), fov: 44, focus: v(-0.1, 1.65, -0.42), blur: 10, shake: 0.4}),
+    set: (t, s) => asked(s, t),
+  },
+  {
+    // Your turn.
+    t0: 64.0,
+    enter: 'push',
+    cam: (t) => ({pos: v(-0.14, 1.62, lerp(0.84, 0.72, ss(64, 65.4, t))), look: v(-0.22, 1.35, -0.4), fov: 48, focus: v(0, 1.63, -0.45), blur: 9, shake: 0.5}),
+    set: (t, s) => asked(s, t),
+  },
+  {
     t0: off,
     // Only eyes are left. More of them than there should be.
     cam: () => ({pos: v(-0.12, 1.62, 0.7), look: v(-0.22, 1.36, -0.4), fov: 48, focus: v(0, 1.63, -0.45), blur: 6, shake: 0.5}),
@@ -902,6 +1001,17 @@ export const SHOTS: Shot[] = [
   },
 ];
 
+/** You, on the wrong side of the glass: your one hand on it. */
+function yoursTruly(t: number, k: number): Pose {
+  return me(20, {R: SINK, L: blend(left(SINK), left(PANE), k), lean: lerp(0.12, 0.16, k), head: [0.04 * k, 0.02, -0.12 * k], eyes: {size: lerp(0.1, 0.15, k), open: 1.18 * blink(t, 53.4)}});
+}
+/** You, seen from his room. */
+function through(s: Stage, t: number, k: number): Bath {
+  const b = begin(s, t, {his: 1 + 0.15 * k, hall: 1.1 * k, yours: lerp(0.5, 0.9, k), open: 1.72, side: 1});
+  b.you.pose(yoursTruly(t, k));
+  stump(b);
+  return b;
+}
 /** His hand on the cord of the lamp. */
 function onCord(t: number, from: number): Pose {
   const k = eout(from, from + 0.7, t, 2.6);
@@ -919,8 +1029,8 @@ function asked(s: Stage, t: number) {
   const b = begin(s, t, {his: 0.9 * lit, yours: 0.7 * lit, hall: 0.55 * lit, amb: 0.12 * lit});
   b.you.group.visible = false;
   const p = onCord(t, 0);
-  const lean = 0.12 + 0.16 * ss(63.55, 64.2, t);
-  b.he.pose({...p, at: [-0.1, 0, -Z], lean, head: [0, 0.03, 0.08 + 0.24 * ss(63.5, 64.1, t)], eyes: {...PIN, size: lerp(0.17, 0.12, ss(63.5, 64, t)), x: 0.34 * (1 - ss(63.6, 63.8, t)), glow: 1 + 0.4 * (1 - lit)}});
+  const lean = 0.12 + 0.16 * ss(64.1, 64.8, t);
+  b.he.pose({...p, at: [-0.1, 0, -Z], lean, head: [0, 0.03, 0.08 + 0.24 * ss(64.05, 64.6, t)], eyes: {...PIN, size: lerp(0.17, 0.12, ss(63.45, 63.7, t)), x: 0.34 * (1 - ss(60, 60.3, t)), glow: 1 + 0.4 * (1 - lit)}});
   b.his.cord.position.y = H - 0.07 * ss(pull, pull + 0.1, t) * (1 - ss(off + 0.05, off + 0.2, t));
 }
 
@@ -932,5 +1042,11 @@ export const COVER: Shot = {
     const b = begin(s, 2, {his: 1.15, hall: 1.3, amb: 0.42});
     b.you.pose(me(2, {at: [-0.07, 0, Z + 0.12]}));
     b.he.pose(pressed(1, {head: [0.14, 0.02, 0.32], eyes: {...PIN, open: 1.1}}));
+    // the sign from the diner, so that nobody has to guess where this is
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.4, 0.06), new THREE.MeshStandardMaterial({color: '#0b0906', roughness: 0.6}));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.367), new THREE.MeshBasicMaterial({map: letters(), color: new THREE.Color().setScalar(1.5)}));
+    face.position.z = 0.032;
+    sign.position.set(-0.72, 1.985, -D + 0.12);
+    s.extra.add(sign.add(face));
   },
 };
