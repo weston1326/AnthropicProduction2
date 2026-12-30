@@ -4,6 +4,9 @@ import {Film} from './Film';
 import {CoverText as CoverText3, Overlay as Overlay3} from './flight/Overlay';
 import {COVER as COVER3, SHOTS as SHOTS3} from './flight/shots';
 import {TOTAL as TOTAL3} from './flight/timeline';
+import {CoverText as CoverText7, Overlay as Overlay7} from './ikea/Overlay';
+import {COVER as COVER7, SHOTS as SHOTS7} from './ikea/shots';
+import {TOTAL as TOTAL7} from './ikea/timeline';
 import {CoverText as CoverText2, Overlay as Overlay2} from './night2/Overlay';
 import {COVER as COVER2, SHOTS as SHOTS2} from './night2/shots';
 import {TOTAL as TOTAL2} from './night2/timeline';
@@ -56,6 +59,21 @@ const FlightCover: React.FC = () => (
   </AbsoluteFill>
 );
 
+const HideAndSeek: React.FC<{q: number}> = ({q}) => (
+  <AbsoluteFill>
+    <Film q={q} shots={SHOTS7} />
+    <Overlay7 />
+    <Html5Audio src={staticFile('audio/hide-and-seek.mp3')} />
+  </AbsoluteFill>
+);
+const cover7 = [COVER7];
+const HideAndSeekCover: React.FC = () => (
+  <AbsoluteFill>
+    <Film q={1} shots={cover7} />
+    <CoverText7 />
+  </AbsoluteFill>
+);
+
 export const Root: React.FC = () => (
   <>
     <Composition id="Video" component={Video} durationInFrames={TOTAL} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
@@ -64,5 +82,7 @@ export const Root: React.FC = () => (
     <Still id="Night2Cover" component={Night2Cover} width={1080} height={1920} />
     <Composition id="Flight" component={Flight} durationInFrames={TOTAL3} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
     <Still id="FlightCover" component={FlightCover} width={1080} height={1920} />
+    <Composition id="HideAndSeek" component={HideAndSeek} durationInFrames={TOTAL7} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
+    <Still id="HideAndSeekCover" component={HideAndSeekCover} width={1080} height={1920} />
   </>
 );
