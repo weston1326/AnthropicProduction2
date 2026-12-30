@@ -586,7 +586,7 @@ export const SHOTS: Shot[] = [
       const out = eout(43.7, 44.5, t);
       inside(b, {at: [0.16, BASE, lerp(-0.28, 0.0, out)], yaw: -0.5, hip: 0.56, lean: 0.24 * out, to: mix(v(-3, 1.5, 1.2), hook(-1), ss(44.5, 44.7, t)), eyes: {size: 0.14, open: 1.14 * blink(t, 44.55)}, L: {world: true, to: [0.2, 1.0, 0.02], dir: [0.1, 1, 0.1], palm: [0.4, 0, 1], curl: 0.4}});
       b.tags[0].swing(t, 0.4);
-      b.tags[0].group.rotation.y = -0.85 + 0.08 * Math.sin(t * 2.2);
+      b.tags[0].group.rotation.y = -0.5 + 0.05 * Math.sin(t * 2.2); // any further and its edge goes into the door
       s.spot({from: v(-3.4, 2.7, 2.2), to: v(-0.7, 1.35, 0), color: NIGHT, power: 26, angle: 0.4, radius: 2.4, bias: 0.02, beam: 0.05});
       s.spot({from: v(2.4, 2.3, 1.5), to: v(0, 1.5, 0), color: RED, power: 7, angle: 0.4, radius: 1.8});
       s.ambient('#6f8fd0', '#1a1210', 0.2);

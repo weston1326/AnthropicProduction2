@@ -48,7 +48,7 @@
 - In the photo somebody much taller stands behind the wardrobes, over everyone's heads (0:11).
 - In the photo your copy has a wooden hand and a wooden neck, and its eyes are the only ones not smiling (0:14).
 - In the car park its head turns all the way round to look at you (0:36). Nobody walking next to it notices.
-- One half of Erik's face is wood already (0:28).
+- The wall of his wardrobe is full of tally marks (0:27), and half of his face is wood already (0:28).
 - When your phone lights up, the eye in the hole shuts. He knows rule one (0:56).
 - Sam's message breaks rule one. Sam has already broken rule two. Now it wants you to break it too.
 - Each piece of furniture opens its eyes when its name is read out (0:46).

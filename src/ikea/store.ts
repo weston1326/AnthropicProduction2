@@ -11,7 +11,7 @@ import {Doll, grain, join, PINE, pine, sawmill, woodenHand, WoodHand} from './wo
 
 type P2 = [number, number];
 
-export const MAN: Build = {color: '#e9e4da', head: [0.152, 0.17, 0.156], neck: 0.06, torso: 0.5, hip: 0.94, thigh: 0.47, shin: 0.47, upper: 0.32, fore: 0.3, hand: 0.098, finger: 1, shoulder: 0.1, r: 0.03, eye: [0.29, 0.39, 0.05]};
+const MAN: Build = {color: '#e9e4da', head: [0.152, 0.17, 0.156], neck: 0.06, torso: 0.5, hip: 0.94, thigh: 0.47, shin: 0.47, upper: 0.32, fore: 0.3, hand: 0.098, finger: 1, shoulder: 0.1, r: 0.03, eye: [0.29, 0.39, 0.05]};
 
 export const H = 2.24;
 export const D = 0.6;
@@ -25,7 +25,7 @@ export const slot = (i: number) => 1.0 + 0.066 * i;
 /** The knot hole between you and Erik: how high and how deep. */
 export const HOLE = {y: 1.752, z: -0.47, r: 0.034};
 /** Handles sit as high as a face, so that a tag and somebody behind the slats fit into one picture. */
-export const HANDLE = {y: 1.36};
+const HANDLE = {y: 1.36};
 /** Where a tag hangs from, on the door at `x`. */
 export const hook = (x: number) => v(x - 0.028, HANDLE.y - 0.075, 0.046);
 /** The poster hangs on a wall of its own, the entrance stands in its own car park. */
@@ -36,7 +36,7 @@ export const LOT = 80;
 export const lot = (x: number, y: number, z: number) => v(LOT + x, y, z);
 
 export const BLUE = '#0b4ea2';
-export const GOLD = '#ffd21a';
+const GOLD = '#ffd21a';
 
 // ---------------------------------------------------------------- printed things
 
@@ -377,7 +377,7 @@ const plain = (f: Figure) => {
 /** What a panel is made of when the camera has to look through it: it still throws its shadow. */
 const GHOST = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false, transparent: true}); // transparent, so that the depth pass skips it
 
-export const NAMES: [string, string, string][] = [['ERIK', 'wardrobe', '2015'], ['KLARA', 'wardrobe', '1996'], ['BILLY', 'bookcase', '1979'], ['INGOLF', 'wardrobe', '2004'], ['STEFAN', 'wardrobe', '1988'], ['MARKUS', 'wardrobe', '2011'], ['IVAR', 'wardrobe', '1968']];
+const NAMES: [string, string, string][] = [['ERIK', 'wardrobe', '2015'], ['KLARA', 'wardrobe', '1996'], ['BILLY', 'bookcase', '1979'], ['INGOLF', 'wardrobe', '2004'], ['STEFAN', 'wardrobe', '1988'], ['MARKUS', 'wardrobe', '2011'], ['IVAR', 'wardrobe', '1968']];
 const TONES = ['#c89f6b', '#7f93a6', '#ded8ca', '#8b6a48', '#b9b2a3', '#5d6a5c', '#a97a4c', '#8e8f94'];
 
 export class Store {
