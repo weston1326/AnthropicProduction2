@@ -1,5 +1,9 @@
 import React from 'react';
 import {AbsoluteFill, Composition, Html5Audio, staticFile, Still} from 'remotion';
+import {CoverText as CoverText10, Overlay as Overlay10} from './bath/Overlay';
+import {loadHer} from './bath/her';
+import {COVER as COVER10, SHOTS as SHOTS10} from './bath/shots';
+import {TOTAL as TOTAL10} from './bath/timeline';
 import {Film} from './Film';
 import {CoverText as CoverText3, Overlay as Overlay3} from './flight/Overlay';
 import {COVER as COVER3, SHOTS as SHOTS3} from './flight/shots';
@@ -56,6 +60,21 @@ const FlightCover: React.FC = () => (
   </AbsoluteFill>
 );
 
+const YourBath: React.FC<{q: number}> = ({q}) => (
+  <AbsoluteFill>
+    <Film q={q} shots={SHOTS10} load={loadHer} />
+    <Overlay10 />
+    <Html5Audio src={staticFile('audio/your-bath-is-ready.mp3')} />
+  </AbsoluteFill>
+);
+const cover10 = [COVER10];
+const YourBathCover: React.FC = () => (
+  <AbsoluteFill>
+    <Film q={1} shots={cover10} load={loadHer} />
+    <CoverText10 />
+  </AbsoluteFill>
+);
+
 export const Root: React.FC = () => (
   <>
     <Composition id="Video" component={Video} durationInFrames={TOTAL} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
@@ -64,5 +83,7 @@ export const Root: React.FC = () => (
     <Still id="Night2Cover" component={Night2Cover} width={1080} height={1920} />
     <Composition id="Flight" component={Flight} durationInFrames={TOTAL3} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
     <Still id="FlightCover" component={FlightCover} width={1080} height={1920} />
+    <Composition id="YourBath" component={YourBath} durationInFrames={TOTAL10} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
+    <Still id="YourBathCover" component={YourBathCover} width={1080} height={1920} />
   </>
 );

@@ -26,11 +26,11 @@ const facing = (f: Figure, p: Pose, to: V3, roll = 0): P3 => {
   return gaze(yawed(p.yaw), to.clone().sub(f.headWorld()), roll);
 };
 /** Vertical angle that makes the picture `w` metres wide at distance `d`. */
-const fit = (w: number, d: number) => (Math.atan((w * 8) / 9 / d) * 360) / Math.PI;
+export const fit = (w: number, d: number) => (Math.atan((w * 8) / 9 / d) * 360) / Math.PI;
 /** Holds still, then is suddenly somewhere else. That is how she moves. */
-const snap = (t: number, first: number, ...to: [number, number][]) => to.reduce((a, [x, b]) => lerp(a, b, eout(x, x + 0.1, t)), first);
+export const snap = (t: number, first: number, ...to: [number, number][]) => to.reduce((a, [x, b]) => lerp(a, b, eout(x, x + 0.1, t)), first);
 const snapTo = (t: number, first: V3, ...to: [number, V3][]) => to.reduce((a, [x, b]) => mix(a, b, eout(x, x + 0.1, t)), first);
-const jolt = (t: number, beats: number[], k = 0.08) => beats.reduce((a, b) => a + hit(b, t, k) * Math.sin((t - b) * 95), 0);
+export const jolt = (t: number, beats: number[], k = 0.08) => beats.reduce((a, b) => a + hit(b, t, k) * Math.sin((t - b) * 95), 0);
 
 // ---------------------------------------------------------------- who sits where
 

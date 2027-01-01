@@ -16,7 +16,7 @@ export const tex = (w: number, h: number, draw: Draw, srgb = true, repeat: [numb
   return t;
 };
 
-const pixels = (g: CanvasRenderingContext2D, w: number, h: number, f: (x: number, y: number) => number) => {
+export const pixels = (g: CanvasRenderingContext2D, w: number, h: number, f: (x: number, y: number) => number) => {
   const im = g.createImageData(w, h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {

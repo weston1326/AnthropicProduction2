@@ -11,7 +11,7 @@ type P3 = [number, number, number];
 const yawed = (a: number) => new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), a);
 
 /** Head angles that make a figure turned by `q` look along `dir`, with its crown toward `up`. */
-const gaze = (q: THREE.Quaternion, dir: V3, up: V3 = v(0, 1, 0)): P3 => {
+export const gaze = (q: THREE.Quaternion, dir: V3, up: V3 = v(0, 1, 0)): P3 => {
   const inv = q.clone().invert();
   const z = dir.clone().normalize().applyQuaternion(inv);
   const x = v().crossVectors(up.clone().applyQuaternion(inv), z).normalize();

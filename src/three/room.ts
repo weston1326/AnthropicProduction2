@@ -143,6 +143,8 @@ export class Room {
   readonly lights: ReturnType<typeof fairyLights>;
   readonly south = new THREE.Group();
   readonly headboard: THREE.Mesh;
+  /** The carpet in the hall. */
+  readonly runner: THREE.Mesh;
   readonly bed = new THREE.Group();
   private legs: THREE.Mesh[] = [];
   readonly duvets: Record<'made' | 'lie' | 'up', THREE.Mesh>;
@@ -152,6 +154,8 @@ export class Room {
   readonly clockFace: THREE.CanvasTexture;
   readonly clock = new THREE.Group();
   readonly glass = new THREE.Group();
+  /** Frame, panes and curtains, so that they can rattle. */
+  readonly window = new THREE.Group();
   readonly water: THREE.Mesh;
   readonly photos: THREE.MeshStandardMaterial[] = [];
   readonly spill: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -216,7 +220,7 @@ export class Room {
     g.add(this.door);
 
     // window
-    const win = new THREE.Group();
+    const win = this.window;
     win.position.set(-2.03, 1.5, (wz0 + wz1) / 2);
     g.add(win);
     const ww = wz1 - wz0;
@@ -413,7 +417,7 @@ export class Room {
       const b = mesh(rbox(hl, 0.13, 0.02, 0.005), trim, g, [xx, 0.065, hz]);
       b.rotation.y = Math.PI / 2;
     }
-    const runner = mesh(new THREE.BoxGeometry(0.78, 0.012, hl - 0.7), std({map: T.plaid([1, 6]), color: '#8c5a52', roughness: 1}), g, [1, 0.006, hz]);
+    const runner = this.runner = mesh(new THREE.BoxGeometry(0.78, 0.012, hl - 0.7), std({map: T.plaid([1, 6]), color: '#8c5a52', roughness: 1}), g, [1, 0.006, hz]);
     runner.castShadow = false;
     for (const [zz, xx, ry] of [[-3.7, 0.262, 1], [-4.9, 1.738, -1], [-6.3, 0.262, 1]] as const) {
       const f = framed(0.3, 0.375);

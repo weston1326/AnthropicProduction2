@@ -19,8 +19,8 @@ export const loadFonts = () =>
     }),
   ));
 
-/** The 3D picture. `q` lowers the internal resolution for quick looks. */
-export const Film: React.FC<{q: number; shots?: Shot[]}> = ({q, shots = SHOTS}) => {
+/** The 3D picture. `q` lowers the internal resolution for quick looks. `load` fetches what a film needs besides the fonts. */
+export const Film: React.FC<{q: number; shots?: Shot[]; load?: () => Promise<unknown>}> = ({q, shots = SHOTS, load}) => {
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -28,8 +28,8 @@ export const Film: React.FC<{q: number; shots?: Shot[]}> = ({q, shots = SHOTS}) 
   const [ready, setReady] = useState(false);
   const [handle] = useState(() => delayRender('Building the 3D stage', {timeoutInMilliseconds: 240000}));
   useLayoutEffect(() => {
-    loadFonts().then(() => setReady(true), cancelRender);
-  }, []);
+    Promise.all([loadFonts(), load?.()]).then(() => setReady(true), cancelRender);
+  }, [load]);
   useLayoutEffect(() => {
     if (!ready) return;
     stage.current ??= new Stage(canvas.current!, Math.round(width * q), Math.round(height * q), shots);
