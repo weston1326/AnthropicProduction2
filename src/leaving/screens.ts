@@ -147,7 +147,7 @@ export const chat = (s: Stage, t: number) => {
     let y = FLOOR - here.reduce((a, m) => a + tall(m) * eout(m.t, m.t + 0.2, t), 0) - (hers ? 130 : 0);
     g.save();
     g.beginPath();
-    g.rect(0, HEAD, W, H); // old ones go away under the top bar
+    g.rect(0, HEAD, W, FLOOR + 14 - HEAD); // old ones go away under the top bar, new ones come up from behind the text field
     g.clip();
     for (const m of here) {
       const k = eout(m.t, m.t + 0.2, t);
@@ -206,9 +206,9 @@ export const chat = (s: Stage, t: number) => {
     g.beginPath();
     g.roundRect(36, FLOOR + 22, W - 72, 100, 50);
     g.fill();
-    g.fillStyle = draft ? '#f3f7fd' : '#5e6b7e';
+    g.fillStyle = '#f3f7fd';
     g.font = F(50, 600);
-    g.fillText(draft.length > 27 ? `…${draft.slice(-26)}` : draft || 'Message', 84, FLOOR + 90);
+    g.fillText(draft.length > 27 ? `…${draft.slice(-26)}` : draft, 84, FLOOR + 90); // empty it stays blank: the captions lie on top of it
     g.fillStyle = '#0d1118';
     g.fillRect(0, FLOOR + 146, W, H);
     KEYS.forEach((row, j) => {

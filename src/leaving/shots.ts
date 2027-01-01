@@ -276,7 +276,7 @@ const WINDOW_SIDE = v(-1.88, 0.84, 1.38);
 /** Low beside your pillow. */
 const PILLOW_SIDE = v(-1.75, 0.72, 1.55);
 /** His left hand hangs right above your blanket. */
-const REACH: Hand = {world: true, to: [-0.24, 1.0, 1.4], dir: [-0.3, -1, 0.05], palm: [-1, 0.3, 0.1], pole: [0.4, 0.2, 1]};
+const REACH: Hand = {world: true, to: [-0.24, 1.0, 1.4], dir: [-0.3, -1, 0.05], palm: [1, -0.3, 0.1], pole: [0.4, 0.2, 1]};
 /** The way the light goes up him: his fingers, his sleeve, his coat, his face. */
 const WAY: [number, V3][] = [[0, v(-0.3, 0.86, 1.4)], [0.35, v(-0.24, 1.02, 1.42)], [0.6, v(-0.14, 1.16, 1.4)], [1, v(-0.3, 1.39, 1.43)]];
 const UP = (k: number) => {
@@ -651,7 +651,7 @@ export const SHOTS: Shot[] = [
       const p = night(s, t, {amb: 0.05, moon: 0, door: 1, hall: 0, red: 0.6});
       const k = ss(light + 0.15, eyes - 0.25, t);
       over(p, t, v(-0.32, 1.36, 1.44), {L: REACH, head: [0, 0.34, 0.05 + 0.13 * ss(eyes + 0.05, eyes + 0.65, t)], look: v(-0.74, 0.98, 1.6), pupils: ss(eyes, eyes + 0.45, t)});
-      s.spot({from: v(-0.82, 0.84, 1.42), to: UP(k), color: SCREEN, power: lerp(9, 4, k), angle: lerp(0.5, 0.85, k), soft: 1, near: 0.02, radius: 3.2, bias: 0.02});
+      s.spot({from: v(-0.82, 0.84, 1.42), to: UP(k), color: SCREEN, power: lerp(4.6, 4, k), angle: lerp(0.5, 0.85, k), soft: 1, near: 0.02, radius: 3.2, bias: 0.02});
       return {exposure: 1.15, vignette: 0.6};
     },
   },

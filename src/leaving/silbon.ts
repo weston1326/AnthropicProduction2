@@ -302,7 +302,7 @@ class Coat {
     p.needsUpdate = true;
     this.geo.computeVertexNormals();
     this.sleeves.forEach((s, i) => {
-      const end = mix(E[i], H[i], 0.9);
+      const end = mix(E[i], H[i], 1.0);
       s.set(bend(S[i].clone().add(v(0, 0.012, 0)), E[i], end, 120), (u) => (u > 0.985 ? 0.03 : (0.066 - 0.022 * ss(0.1, 0.7, u) + 0.022 * ss(0.78, 0.97, u)) * (1 + 0.1 * n1(u * 15, 31 + i))));
       // wet folds, and a cuff that hangs in rags
       const {position: q, normal: n, uv} = s.geo.attributes;
