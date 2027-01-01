@@ -96,6 +96,7 @@ Say which one you picked in the video's notes file.
 
 ## Rules for Claude
 - Read this file at the start of every session.
+- To find files, read `CONTEXT.md` (root) first. It maps each task to its folder. Then read only the folder's `CONTEXT.md` you need.
 - Check the "Main reference" reel before building any video.
 - Before building a new video, check it against every rule above: Remotion + React, no stick-figure skill, stick figures allowed, ElevenLabs via its plugin, music, sound effects, ending choice, length 45–85 s, suspense throughout.
 - If a rule conflicts with a request, follow the request and mention the conflict in one line.
