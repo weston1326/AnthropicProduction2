@@ -89,7 +89,7 @@ export class Stage {
     this.r.shadowMap.enabled = true;
     this.r.shadowMap.type = THREE.PCFShadowMap;
     this.r.outputColorSpace = THREE.LinearSRGBColorSpace; // the grade does its own encoding
-    this.cam = new THREE.PerspectiveCamera(40, w / h, 0.02, 60);
+    this.cam = new THREE.PerspectiveCamera(40, w / h, 0.02, 240);
     this.post = new Post(this.r, w, h, 4);
     const env = softboxes(this.r);
     this.room = new Room(env);
@@ -212,6 +212,7 @@ export class Stage {
     xmas.group.visible = false;
     room.south.visible = true;
     room.headboard.visible = true;
+    room.runner.visible = true;
     room.door.rotation.y = 0;
     room.farDoor.rotation.y = 0;
     room.lampBulb.color.setScalar(0);
