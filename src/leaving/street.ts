@@ -134,7 +134,7 @@ export class Street {
         c.fillRect(R() * w, R() * h, 2, 2);
       }
       for (let i = 0; i < 26; i++) {
-        c.fillStyle = `rgba(12,13,15,${0.2 + R() * 0.35})`;
+        c.fillStyle = `rgba(12,13,15,${0.06 + R() * 0.14})`;
         c.fillRect(R() * w, R() * h, 60 + R() * 260, 60 + R() * 380);
       }
       c.strokeStyle = 'rgba(0,0,0,.75)';
@@ -308,7 +308,7 @@ export class Street {
     const top = new THREE.Shape([new THREE.Vector2(-6.5, 0), new THREE.Vector2(6.5, 0), new THREE.Vector2(0, 3.4)]);
     mesh(new THREE.ExtrudeGeometry(top, {depth: 0.5, bevelEnabled: false}), roof, g, [-1.75, 3.65, Z0], false).rotation.y = -Math.PI / 2;
     for (const k of [-1, 1]) house(k + 2, 1.6, Z0 + k * 14, -Math.PI / 2);
-    for (let i = 0; i < 6; i++) house(i + 1, -107, Z0 - 31 + i * 12.4, Math.PI / 2); // closes the gaps at the far end
+    for (let i = 0; i < 6; i++) house(i + 1, -107, Z0 - 24.8 + i * 12.4, Math.PI / 2); // closes the gaps at the far end
 
     // low sky, and fog that drifts across the road
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(260, 130), new THREE.MeshBasicMaterial({map: T.tex(512, 512, (c, w, h) => T.pixels(c, w, h, (x, y) => {

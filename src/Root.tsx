@@ -4,6 +4,10 @@ import {Film} from './Film';
 import {CoverText as CoverText3, Overlay as Overlay3} from './flight/Overlay';
 import {COVER as COVER3, SHOTS as SHOTS3} from './flight/shots';
 import {TOTAL as TOTAL3} from './flight/timeline';
+import {CoverText as CoverText9, Overlay as Overlay9} from './leaving/Overlay';
+import {COVER as COVER9, SHOTS as SHOTS9} from './leaving/shots';
+import {loadSilbon} from './leaving/silbon';
+import {TOTAL as TOTAL9} from './leaving/timeline';
 import {CoverText as CoverText2, Overlay as Overlay2} from './night2/Overlay';
 import {COVER as COVER2, SHOTS as SHOTS2} from './night2/shots';
 import {TOTAL as TOTAL2} from './night2/timeline';
@@ -56,6 +60,21 @@ const FlightCover: React.FC = () => (
   </AbsoluteFill>
 );
 
+const HesLeaving: React.FC<{q: number}> = ({q}) => (
+  <AbsoluteFill>
+    <Film q={q} shots={SHOTS9} load={loadSilbon} />
+    <Overlay9 />
+    <Html5Audio src={staticFile('audio/hes-leaving.mp3')} />
+  </AbsoluteFill>
+);
+const cover9 = [COVER9];
+const HesLeavingCover: React.FC = () => (
+  <AbsoluteFill>
+    <Film q={1} shots={cover9} load={loadSilbon} />
+    <CoverText9 />
+  </AbsoluteFill>
+);
+
 export const Root: React.FC = () => (
   <>
     <Composition id="Video" component={Video} durationInFrames={TOTAL} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
@@ -64,5 +83,7 @@ export const Root: React.FC = () => (
     <Still id="Night2Cover" component={Night2Cover} width={1080} height={1920} />
     <Composition id="Flight" component={Flight} durationInFrames={TOTAL3} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
     <Still id="FlightCover" component={FlightCover} width={1080} height={1920} />
+    <Composition id="HesLeaving" component={HesLeaving} durationInFrames={TOTAL9} fps={FPS} width={1080} height={1920} defaultProps={{q: 1}} />
+    <Still id="HesLeavingCover" component={HesLeavingCover} width={1080} height={1920} />
   </>
 );

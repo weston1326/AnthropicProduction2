@@ -229,7 +229,7 @@ export const chat = (s: Stage, t: number) => {
     g.roundRect(210, FLOOR + 536, W - 420, 104, 14);
     g.fill();
     g.textAlign = 'left';
-    drop(g, t, drops[0], 742, 640, 92);
+    drop(g, t, drops[0], 776, 640, 92);
     drop(g, t, drops[1], 846, 872, 58);
   });
 };

@@ -66,7 +66,7 @@ export class Set {
   constructor(s: Stage) {
     const foot = sole();
     this.prints = Array.from({length: 8}, () => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.4), new THREE.MeshStandardMaterial({color: '#06080b', roughness: 0.06, metalness: 0.1, transparent: true, depthWrite: false, alphaMap: foot, map: foot, envMap: s.room.env, envMapIntensity: 1.1}));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.4), new THREE.MeshStandardMaterial({color: '#06080b', roughness: 0.14, metalness: 0.1, transparent: true, depthWrite: false, alphaMap: foot, map: foot, envMap: s.room.env, envMapIntensity: 1.1}));
       m.receiveShadow = true;
       return m;
     });

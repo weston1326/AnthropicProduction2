@@ -248,7 +248,7 @@ class Coat {
   private static NX = 110;
   private static NY = 46;
   private geo = new THREE.BufferGeometry();
-  private sleeves = [new Tube(44, 22), new Tube(44, 22)];
+  private sleeves = [new Tube(120, 64), new Tube(120, 64)];
 
   constructor() {
     const {NX, NY} = Coat;
@@ -263,8 +263,10 @@ class Coat {
     this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((NX + 1) * (NY + 1) * 3), 3));
     this.geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     this.geo.setIndex(ix);
-    const cloth = wool();
-    for (const g of [this.geo, ...this.sleeves.map((s) => s.geo)]) mesh(g, cloth, this.group).frustumCulled = false;
+    const arm = wool();
+    arm.color.multiplyScalar(0.45); // the hand should come out of the dark, not out of a sleeve
+    mesh(this.geo, wool(), this.group).frustumCulled = false;
+    for (const s of this.sleeves) mesh(s.geo, arm, this.group).frustumCulled = false;
   }
 
   /** `hem` is how far above the floor it ends. */
@@ -301,7 +303,18 @@ class Coat {
     this.geo.computeVertexNormals();
     this.sleeves.forEach((s, i) => {
       const end = mix(E[i], H[i], 0.9);
-      s.set(bend(S[i].clone().add(v(0, 0.012, 0)), E[i], end, 44), (u) => (u > 0.975 ? 0.03 : (0.066 - 0.022 * ss(0.1, 0.7, u) + 0.022 * ss(0.78, 0.97, u)) * (1 + 0.12 * n1(u * 15, 31 + i) + 0.07 * n1(u * 37, 33 + i))));
+      s.set(bend(S[i].clone().add(v(0, 0.012, 0)), E[i], end, 120), (u) => (u > 0.985 ? 0.03 : (0.066 - 0.022 * ss(0.1, 0.7, u) + 0.022 * ss(0.78, 0.97, u)) * (1 + 0.1 * n1(u * 15, 31 + i))));
+      // wet folds, and a cuff that hangs in rags
+      const {position: q, normal: n, uv} = s.geo.attributes;
+      for (let j = 0; j < q.count; j++) {
+        const [a, u] = [uv.getX(j) * 2 * Math.PI, uv.getY(j)];
+        const ring = (w: number, along: number, seed: number) => n1(w * (1 + Math.sin(a)) + u * along, seed + i) * 0.5 + n1(w * (1 + Math.cos(a)) - u * along, seed + 9 + i) * 0.5;
+        const crease = 1 - Math.abs(Math.sin(u * 30 + 1.3 * Math.sin(a) + 5 * ring(1.4, 5, 61)));
+        const d = 0.016 * ring(1.8, 7, 63) + 0.011 * crease ** 3 + 0.006 * ring(6, 22, 65) + 0.02 * ss(0.84, 0.95, u) * ring(3.4, 3, 67);
+        q.setXYZ(j, q.getX(j) + n.getX(j) * d, q.getY(j) + n.getY(j) * d, q.getZ(j) + n.getZ(j) * d);
+      }
+      q.needsUpdate = true;
+      s.geo.computeVertexNormals();
     });
   }
 }

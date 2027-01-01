@@ -10,7 +10,7 @@ import {chat} from './screens';
 import {set, type Print, type Set} from './set';
 import type {Act, Silbon} from './silbon';
 import {FAR, G, Z0} from './street';
-import {ask, at, calls, crack, drops, END, eyes, flip, lamps, light, off, opens, rug, seen, steps, storyClock} from './timeline';
+import {ask, at, calls, crack, drops, eyes, flip, lamps, light, LOOP, off, opens, rug, seen, steps, storyClock} from './timeline';
 
 type P3 = [number, number, number];
 const LAMP = '#ffbe7a';
@@ -117,6 +117,8 @@ const holding = (s: Stage, at: V3, to: V3): {L: Hand; R: Hand} => {
 };
 /** You write to her, turned to the window, so that the door is behind your back. */
 const PHONE = v(-1.0, 0.76, 1.33);
+/** Lower, where the blanket hides the hands: from behind it only the glow on your face is left. */
+const LAP = v(-1.0, 0.62, 1.6);
 const write = (s: Stage, p: Set, t: number, o: {eyes?: Partial<Eyes>; to?: V3; at?: V3; glow?: number; down?: number} = {}) => {
   const {glow = 1, down = 0} = o;
   const at = (o.at ?? PHONE).clone().add(v(0, n1(t * 0.7, 21) * 0.004 - 0.2 * down, n1(t * 0.6, 22) * 0.004));
@@ -130,15 +132,23 @@ const write = (s: Stage, p: Set, t: number, o: {eyes?: Partial<Eyes>; to?: V3; a
   s.spot({from: at.clone().add(v(0.02, 0.08, 0.02)), to: v(-0.7, 0.98, 1.58), color: SCREEN, power: 0.1 * glow, angle: 0.95, soft: 0.9, near: 0.02, radius: 3.2, bias: 0.025});
 };
 
-/** Your eyes on the phone. Behind it is the window wall, never the door. */
+/** Your eyes on the phone, zooming from `a` to `b` degrees. Behind it is the window wall, never the door. Her name always stays right under the clock bar. */
 const EYE = v(-0.63, 1.06, 1.62);
 const WALL = v(-2.0, 0.76, 0.5);
-const pov = (s: Stage, t: number, o: {d?: number; drop?: number; door?: number} = {}) => {
-  night(s, t, {amb: 0.1, door: o.door ?? 1, hall: 0.3});
-  inHand(s, t, null, EYE, WALL, o.d ?? 0.2, o.drop ?? -0.012, SCREEN);
-  chat(s, t);
+const read = (t0: number, t1: number, a: number, b: number, o: {enter?: Shot['enter']; bumps?: number[]} = {}): Shot => {
+  const fov = (t: number) => lerp(a, b, ss(t0, t1, t));
+  return {
+    t0,
+    enter: o.enter,
+    cam: (t) => ({pos: EYE, look: WALL, fov: fov(t), focus: 0.2, blur: 30, shake: 0.14, roll: 0.012 * jolt(t, o.bumps ?? [], 0.05)}),
+    set: (t, s) => {
+      night(s, t, {amb: 0.1, door: 1, hall: 0.3});
+      inHand(s, t, null, EYE, WALL, 0.2, 0.13 * Math.tan((fov(t) * Math.PI) / 360) - 0.061, SCREEN);
+      chat(s, t);
+      return {exposure: 1.2, vignette: 0.42};
+    },
+  };
 };
-const screen = (fov: number, roll = 0): Cam => ({pos: EYE, look: WALL, fov, focus: 0.2, blur: 30, shake: 0.14, roll});
 
 // ---------------------------------------------------------------- him
 
@@ -152,6 +162,8 @@ const faraway = (s: Stage, p: Set, t: number) => {
   pose(p.him, {at: FAR.toArray() as P3, yaw: Math.PI / 2, lean: 0.06, curve: 0.3, head: [0.04, 0.2, 0.06], L: {to: [0.3, 0.98, 0.1], curl: 0.4}, R: {to: [-0.33, 0.9, 0.16], dir: [0, -1, 0.1], palm: [0.3, 0, -1]}}, {t, pupils: 0, sway: 0.15});
   s.spot({from: FAR.clone().add(v(1.3, 5.6, 0.1)), to: FAR.clone().add(v(0, 0.6, 0)), color: LAMP, power: 330 * burning(t)[4], angle: 0.5, soft: 0.8, radius: 3, near: 1});
 };
+/** He put the sack down on your bed and still holds its neck. */
+const NECK: P3 = [-0.14, 1.06, 0.95];
 /** Bent over your bed, the middle of his face exactly at `face`. His feet stay on the floor, his knees take up the rest. */
 const over = (p: Set, t: number, face: V3, o: {yaw?: number; lean?: number; head?: P3; to?: V3; pupils?: number; look?: V3; L?: Hand; shade?: number} = {}) => {
   const q: Pose = {
@@ -164,7 +176,7 @@ const over = (p: Set, t: number, face: V3, o: {yaw?: number; lean?: number; head
     curve: 0.3,
     head: o.head ?? [0, 0.34, 0.05],
     L: o.L ?? {to: [0.3, 0.9, 0.5], curl: 0.4},
-    R: {to: [-0.3, 0.84, 0.36], dir: [0, -1, 0.1], palm: [0.3, 0, -1]},
+    R: {world: true, to: NECK, dir: [0, -1, 0.1], palm: [0.3, 0, -1]},
   };
   const {f} = p.him;
   for (let i = 0; i < 2; i++) {
@@ -225,7 +237,8 @@ const atWindow = (p: Set, t: number, o: {z?: number; to?: V3; eyes?: Partial<Eye
   q.head = toward(p.you, q, o.to ?? v(-12, 0.7, -0.9), v(0, 1, 0.04 * n1(t * 0.8, 3)));
   p.you.pose(q);
 };
-const streetlight = (s: Stage, power: number) => s.spot({from: v(-8, 1.75, 4), to: v(-1.7, 1.24, -0.06), color: LAMP, power, angle: 0.13, soft: 0.7, near: 4, radius: 3, bias: 0.03});
+/** No shadows: the bars of the window would cut your face in half. */
+const streetlight = (s: Stage, power: number) => s.spot({from: v(-8, 2.9, 3.2), to: v(-1.7, 1.24, -0.06), color: LAMP, power, angle: 0.13, soft: 0.7, shadow: false});
 
 /** Where his feet were: down the hall to your door, then across your room to the bed. */
 const HALL: Print[] = steps.map((t0, i) => ({at: v(1 + (i % 2 ? 0.12 : -0.1), 0.004, -5.05 + i * 0.72), yaw: 0.04 - 0.08 * (i % 2), t0, left: i % 2 === 1}));
@@ -238,28 +251,39 @@ const ROOM: Print[] = [
   {at: v(0.31, 0.004, 1.12), yaw: -1.62, t0: rug[2] + 0.12, left: true},
 ];
 
-/** Him behind you, bent over your bed. `glow` is the phone, `low` how far he has come down: 1 over you, 2 beside your ear. */
-const overYou = (s: Stage, t: number, glow: number, low: number) => {
+/** Him behind you, bent over your bed. `glow` is the phone, without it only the red clock is left.
+ *  `low` is how far he has come down: 1 over you, 2 a hand's breadth from your face. `turn` 1 looks at you, 0 at the camera. */
+const overYou = (s: Stage, t: number, glow: number, low: number, turn = 0, down = 0.3) => {
   const p = night(s, t, {amb: 0.06, moon: 0, door: 1, hall: 0, red: 1.3});
   s.room.clock.rotation.y = -1.82;
   s.room.glass.visible = false;
   const near = Math.max(0, low - 1);
-  const face = v(-0.33 - 0.1 * near, lerp(1.42, 1.3, Math.min(1, low)) - 0.13 * near, 1.45 + 0.1 * near);
-  if (glow) s.spot({from: v(-0.98, 0.84, 1.32), to: v(-0.34, 1.3, 1.46), color: SCREEN, power: 20 * glow, angle: 0.95, soft: 0.9, near: 0.02, radius: 3.2, bias: 0.02});
-  else s.spot({from: v(-1.0, 0.66, 1.9), to: v(-0.35, 1.25, 1.48), color: CLOCK, power: 7, angle: 0.9, soft: 1, near: 0.02, radius: 3.2, bias: 0.02});
-  write(s, p, t, {glow, down: eout(off, off + 0.5, t), eyes: {...FEAR, size: 0.28, open: glow ? 1.12 * blink(t, 59.1) : 0.03}});
-  // one lamp is far too much for the face next to it and too little for the one behind, so you get your own
-  p.shield.visible = true;
-  p.lying.skin.color.multiplyScalar(0.15);
-  if (!glow) s.spot({from: v(-1.25, 0.95, 2.1), to: v(-0.63, 0.88, 1.66), color: CLOCK, power: 0.3, angle: 0.7, soft: 1, shadow: false});
-  over(p, t, face, {head: [0, 0.34 + 0.12 * near, 0.05 + 0.05 * n1(t * 0.3, 8)], look: near ? v(-1.3, 0.85, 1.6) : v(-1.7, 0.86, 1.45), pupils: glow ? 1 : 0.7});
+  const face = mix(v(-0.33, lerp(1.45, 1.39, Math.min(1, low)), 1.45), v(-0.5, 1.13, 1.58), near);
+  if (glow) s.spot({from: v(-0.98, 0.84, 1.2), to: v(-0.34, 1.32, 1.46), color: SCREEN, power: 15 * glow, angle: 0.95, soft: 0.9, near: 0.02, radius: 3.2, bias: 0.02});
+  else {
+    // one narrow light for his face, a weak one for yours
+    s.spot({from: v(-1.02, 0.78, 1.24), to: face, color: CLOCK, power: lerp(6, 4, near), angle: 0.42, soft: 1, near: 0.1, radius: 3.2, bias: 0.02});
+    s.spot({from: v(-1.2, 0.7, 1.9), to: v(-0.55, 0.98, 1.68), color: CLOCK, power: 0.8, angle: 0.95, soft: 1, shadow: false});
+  }
+  write(s, p, t, {glow, down: down * eout(off, off + 0.5, t), eyes: {...FEAR, size: 0.28, open: glow ? 1.12 * blink(t, 59.1) : 0.03}});
+  p.shield.visible = true; // the lamp for him is far too much for a face this close: yours has its own
+  if (glow) p.lying.skin.color.multiplyScalar(0.15);
+  else p.lying.shade(0.5);
+  over(p, t, face, {head: [0.5 * turn, lerp(0.34, 0.24, near) + 0.14 * turn, 0.05 + 0.1 * near + 0.05 * n1(t * 0.3, 8)], look: mix(v(-1.7, 0.86, 1.45), v(-0.66, 0.8, 1.76), turn), pupils: 1});
   return {exposure: 1.2, vignette: 0.5};
 };
 const WINDOW_SIDE = v(-1.88, 0.84, 1.38);
-/** The way the light goes up him: the hand on the sack, his coat, his face. */
-const UP = (k: number) => (k < 0.45 ? mix(v(0.14, 0.76, 1.1), v(-0.06, 1.06, 1.3), k / 0.45) : mix(v(-0.06, 1.06, 1.3), v(-0.3, 1.39, 1.43), (k - 0.45) / 0.55));
-/** From here on the picture is the first one again. */
-const LOOP = END - 0.45;
+/** Low beside your pillow. */
+const PILLOW_SIDE = v(-1.75, 0.72, 1.55);
+/** His left hand hangs right above your blanket. */
+const REACH: Hand = {world: true, to: [-0.24, 1.0, 1.4], dir: [-0.3, -1, 0.05], palm: [-1, 0.3, 0.1], pole: [0.4, 0.2, 1]};
+/** The way the light goes up him: his fingers, his sleeve, his coat, his face. */
+const WAY: [number, V3][] = [[0, v(-0.3, 0.86, 1.4)], [0.35, v(-0.24, 1.02, 1.42)], [0.6, v(-0.14, 1.16, 1.4)], [1, v(-0.3, 1.39, 1.43)]];
+const UP = (k: number) => {
+  const i = Math.max(1, WAY.findIndex(([x]) => k <= x));
+  const [[a, x], [b, y]] = [WAY[i - 1], WAY[i]];
+  return mix(x, y, ss(a, b, k));
+};
 
 // ---------------------------------------------------------------- shots
 
@@ -491,7 +515,7 @@ export const SHOTS: Shot[] = [
       s.room.farDoor.rotation.y = -1.95;
       s.room.farGlow.color.set('#6d93d6').multiplyScalar(0.12);
       s.ambient('#5f7ba6', '#0b0e14', 0.07);
-      s.spot({from: v(1.0, 2.1, -10.3), to: v(1.0, 0.1, -3.6), color: '#9fc0f5', power: 110, angle: 0.3, soft: 0.6, beam: 0.05, radius: 4, bias: 0.03});
+      s.spot({from: v(1.0, 2.1, -10.3), to: v(1.0, 0.1, -3.6), color: '#9fc0f5', power: 72, angle: 0.3, soft: 0.6, beam: 0.05, radius: 4, bias: 0.03});
       p.walk(t, HALL);
       return {exposure: 1.25, vignette: 0.5};
     },
@@ -530,69 +554,32 @@ export const SHOTS: Shot[] = [
       return {exposure: 1.25, vignette: 0.5};
     },
   },
-  {
-    t0: 29.75,
-    cam: (t) => screen(lerp(47, 45, ss(29.75, 31.55, t))),
-    set: (t, s) => {
-      pov(s, t);
-      return {exposure: 1.2, vignette: 0.4};
-    },
-  },
-  {
-    // 3:16. Delivered. Seen.
-    t0: 31.55,
-    enter: 'push',
-    cam: (t) => ({...screen(lerp(38, 33, ss(31.55, 33.4, t))), roll: 0.02 + 0.01 * jolt(t, [seen])}),
-    set: (t, s) => {
-      pov(s, t, {drop: -0.006});
-      return {exposure: 1.2, vignette: 0.45};
-    },
-  },
-  {
-    // She answers.
-    t0: 33.42,
-    cam: (t) => screen(lerp(44, 42, ss(33.42, 34.45, t))),
-    set: (t, s) => {
-      pov(s, t, {drop: -0.01});
-      return {exposure: 1.2, vignette: 0.4};
-    },
-  },
+  read(29.75, 31.55, 47, 45),
+  // 3:16. Delivered. Seen.
+  read(31.55, 33.4, 41, 38, {enter: 'push', bumps: [seen]}),
+  // She answers.
+  read(33.42, 34.45, 43, 41),
   {
     t0: 34.45,
     cam: (t) => behind(ss(34.45, 35.5, t)),
     set: (t, s) => {
-      write(s, fromBehind(s, t, 0.72, {moon: 0}), t, {at: v(-1.04, 0.84, 1.72), eyes: {open: 1.05, size: 0.24}});
+      write(s, fromBehind(s, t, 0.72, {moon: 0}), t, {at: LAP, eyes: {open: 1.05, size: 0.24}});
       return {exposure: 1.25, vignette: 0.5};
     },
   },
-  {
-    // Did he have a sack?
-    t0: 35.48,
-    enter: 'push',
-    cam: (t) => screen(lerp(44, 40, ss(35.48, 37.1, t))),
-    set: (t, s) => {
-      pov(s, t, {drop: -0.01});
-      return {exposure: 1.2, vignette: 0.4};
-    },
-  },
+  // Did he have a sack?
+  read(35.48, 37.1, 42, 39, {enter: 'push'}),
   {
     // Yes. What's in it?
     t0: 37.08,
     cam: (t) => ({...behind(1), fov: lerp(36, 33, ss(37.08, 38.5, t)), focus: mix(v(-0.69, 0.99, 1.58), v(0.95, 1, -2.2), ss(37.5, 37.9, t))}),
     set: (t, s) => {
-      write(s, fromBehind(s, t, 0.72 + 0.28 * ss(37.6, 38.5, t), {hall: 1.3, moon: 0}), t, {at: v(-1.04, 0.84, 1.72), eyes: {...FEAR, size: 0.2}});
+      write(s, fromBehind(s, t, 0.72 + 0.28 * ss(37.6, 38.5, t), {hall: 1.3, moon: 0}), t, {at: LAP, eyes: {...FEAR, size: 0.2}});
       return {exposure: 1.25, vignette: 0.5};
     },
   },
-  {
-    // His father.
-    t0: 38.5,
-    cam: (t) => screen(lerp(42, 33, ss(38.9, 40.6, t))),
-    set: (t, s) => {
-      pov(s, t, {drop: -0.008});
-      return {exposure: 1.2, vignette: 0.45};
-    },
-  },
+  // His father.
+  read(38.5, 40.6, 42, 37),
   {
     // El Silbón.
     t0: 40.64,
@@ -612,15 +599,8 @@ export const SHOTS: Shot[] = [
       return {exposure: 1.3, sat: 0.75, vignette: 0.6};
     },
   },
-  {
-    // Rule 1.
-    t0: 43.42,
-    cam: (t) => screen(lerp(44, 41, ss(43.42, 44.75, t))),
-    set: (t, s) => {
-      pov(s, t, {drop: -0.01});
-      return {exposure: 1.2, vignette: 0.4};
-    },
-  },
+  // Rule 1.
+  read(43.42, 44.75, 42, 39.5),
   {
     t0: 44.74,
     enter: 'whipR',
@@ -630,16 +610,8 @@ export const SHOTS: Shot[] = [
       return {exposure: 1.3, sat: 0.75, vignette: 0.6};
     },
   },
-  {
-    // Rule 2.
-    t0: 46.3,
-    enter: 'whipL',
-    cam: (t) => screen(lerp(44, 41, ss(46.3, 47.55, t))),
-    set: (t, s) => {
-      pov(s, t, {drop: -0.01});
-      return {exposure: 1.2, vignette: 0.4};
-    },
-  },
+  // Rule 2.
+  read(46.3, 47.55, 42, 39.5, {enter: 'whipL'}),
   {
     // Wet feet, right up to your bed.
     t0: 47.52,
@@ -647,7 +619,7 @@ export const SHOTS: Shot[] = [
     set: (t, s) => {
       const p = night(s, t, {amb: 0.13, door: 1, hall: 1.6, moon: 0});
       p.walk(t, ROOM);
-      s.spot({from: v(-0.1, 1.25, -0.9), to: v(0.42, 0, 0.9), color: SCREEN, power: 3.2, angle: 0.7, soft: 1, radius: 4});
+      s.spot({from: v(-1.1, 1.35, 0.5), to: v(0.42, 0, 0.5), color: SCREEN, power: 4, angle: 0.6, soft: 1, radius: 4});
       return {exposure: 1.25, vignette: 0.5};
     },
   },
@@ -662,19 +634,12 @@ export const SHOTS: Shot[] = [
     set: (t, s) => {
       const p = night(s, t, {amb: 0.1, moon: 0});
       const side = ss(49.35, 49.5, t);
-      write(s, p, t, {eyes: {...FEAR, x: 0.85 * side, y: 0.25 * side, open: 1.15 * blink(t, 49.1)}});
+      write(s, p, t, {at: v(-1.0, 0.66, 1.4), eyes: {...FEAR, x: 0.85 * side, y: 0.25 * side, open: 1.15 * blink(t, 49.1)}});
       return {exposure: 1.2, vignette: 0.6};
     },
   },
-  {
-    // Water, from above you.
-    t0: 50.84,
-    cam: (t) => ({...screen(lerp(34, 31, ss(50.84, 51.75, t))), roll: 0.012 * jolt(t, drops, 0.05)}),
-    set: (t, s) => {
-      pov(s, t, {drop: -0.012});
-      return {exposure: 1.2, vignette: 0.45};
-    },
-  },
+  // Water, from above you.
+  read(50.84, 51.75, 39, 37, {bumps: drops}),
   {
     // The light goes up him.
     t0: light,
@@ -685,26 +650,19 @@ export const SHOTS: Shot[] = [
     set: (t, s) => {
       const p = night(s, t, {amb: 0.05, moon: 0, door: 1, hall: 0, red: 0.6});
       const k = ss(light + 0.15, eyes - 0.25, t);
-      over(p, t, v(-0.32, 1.36, 1.44), {head: [0, 0.34, 0.05 + 0.13 * ss(eyes + 0.05, eyes + 0.65, t)], look: v(-0.74, 0.98, 1.6), pupils: ss(eyes, eyes + 0.45, t)});
-      s.spot({from: v(-0.82, 0.84, 1.42), to: UP(k), color: SCREEN, power: lerp(5, 3.4, k), angle: lerp(0.5, 0.85, k), soft: 1, near: 0.02, radius: 3.2, bias: 0.02});
+      over(p, t, v(-0.32, 1.36, 1.44), {L: REACH, head: [0, 0.34, 0.05 + 0.13 * ss(eyes + 0.05, eyes + 0.65, t)], look: v(-0.74, 0.98, 1.6), pupils: ss(eyes, eyes + 0.45, t)});
+      s.spot({from: v(-0.82, 0.84, 1.42), to: UP(k), color: SCREEN, power: lerp(9, 4, k), angle: lerp(0.5, 0.85, k), soft: 1, near: 0.02, radius: 3.2, bias: 0.02});
       return {exposure: 1.15, vignette: 0.6};
     },
   },
-  {
-    // Don't let him know you're awake.
-    t0: 55.95,
-    cam: (t) => screen(lerp(42, 37, ss(56, 58.2, t))),
-    set: (t, s) => {
-      pov(s, t, {drop: -0.01});
-      return {exposure: 1.2, vignette: 0.45};
-    },
-  },
+  // Don't let him know you're awake.
+  read(55.95, 58.2, 41, 37),
   {
     // Your phone has been glowing this whole time.
     t0: 58.2,
     cam: (t) => {
       const k = ss(58.35, 60.6, t);
-      return {pos: WINDOW_SIDE, look: mix(v(-1.0, 0.78, 1.36), v(-0.4, 1.06, 1.46), k), fov: lerp(17, 45, k), focus: lerp(0.9, 1.3, k), blur: 5, shake: 0.4};
+      return {pos: WINDOW_SIDE, look: mix(v(-1.0, 0.78, 1.36), v(-0.4, 1.06, 1.46), k), fov: lerp(17, 45, k), focus: lerp(0.9, 1.25, k), blur: lerp(5, 3, k), shake: 0.4};
     },
     set: (t, s) => overYou(s, t, t < off ? 1 : 0, ss(59.2, 61.7, t)),
   },
@@ -713,9 +671,9 @@ export const SHOTS: Shot[] = [
     t0: 62.46,
     cam: (t) => {
       const k = ss(62.46, 65.8, t);
-      return {pos: v(-1.8, 0.92, 1.5), look: v(-0.5, lerp(1.06, 1.0, k), lerp(1.55, 1.58, k)), fov: lerp(39, 32, k), focus: 1.2, blur: 5, shake: 0.35};
+      return {pos: PILLOW_SIDE, look: v(-0.5, lerp(1.01, 0.97, k), 1.68), fov: lerp(43, 37, k), focus: 1.25, blur: 5, shake: 0.35};
     },
-    set: (t, s) => overYou(s, t, 0, 1 + ss(62.5, 65.8, t)),
+    set: (t, s) => overYou(s, t, 0, lerp(1.45, 2, ss(62.5, 65.7, t)), ss(63.6, 65.4, t), 1),
   },
   {
     // Or run.
@@ -732,11 +690,11 @@ export const SHOTS: Shot[] = [
     },
   },
   {
-    // A or B. At the very end the clock is the first picture again.
+    // A or B. He turns to you, the viewer. At the very end the clock is the first picture again.
     t0: ask - 0.06,
-    cam: (t) => (t < LOOP ? {pos: WINDOW_SIDE, look: v(-0.4, 1.04, 1.5), fov: lerp(46, 41, ss(ask, LOOP, t)), focus: 1.3, blur: 5, shake: 0.4} : bedside(t)),
+    cam: (t) => (t < LOOP ? {pos: PILLOW_SIDE, look: v(-0.5, 1.11, 1.58), fov: lerp(37, 31, ss(ask, LOOP, t)), focus: 1.3, blur: 5, shake: 0.35} : bedside(t)),
     set: (t, s) => {
-      if (t < LOOP) return overYou(s, t, 0, 1.6);
+      if (t < LOOP) return overYou(s, t, 0, 1.9, 1 - ss(69.3, 70.5, t), 1);
       dresser(s);
       asleep(night(s, t, {amb: 0.22, moon: 1.8}), t);
       return {exposure: 1.35, vignette: 0.45};
@@ -747,6 +705,6 @@ export const SHOTS: Shot[] = [
 /** Cover picture. */
 export const COVER: Shot = {
   t0: 0,
-  cam: () => ({pos: WINDOW_SIDE, look: v(-0.4, 1.1, 1.46), fov: 46, focus: 1.3, blur: 5, shake: 0}),
+  cam: () => ({pos: WINDOW_SIDE, look: v(-0.4, 1.23, 1.46), fov: 50, focus: 1.2, blur: 2.5, shake: 0}),
   set: (_, s) => overYou(s, 58, 1, 1),
 };
