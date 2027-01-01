@@ -10,7 +10,7 @@ import {chat} from './screens';
 import {set, type Print, type Set} from './set';
 import type {Act, Silbon} from './silbon';
 import {FAR, G, Z0} from './street';
-import {ask, at, calls, crack, drops, eyes, flip, lamps, light, LOOP, off, opens, rug, seen, steps, storyClock} from './timeline';
+import {ask, at, crack, drops, eyes, flip, lamps, lead, light, LOOP, off, opens, rug, seen, shakes, steps, storyClock} from './timeline';
 
 type P3 = [number, number, number];
 const LAMP = '#ffbe7a';
@@ -19,7 +19,7 @@ const SCREEN = '#a9cbff';
 const CLOCK = '#ff3a26';
 
 /** How hard his whistle shakes the room. */
-const shake = (t: number) => (t < 19 ? 0.3 : 0) + calls.reduce((a, [x, , k]) => a + k * hit(x, t, 0.35), 0);
+const shake = (t: number) => (t < 19 ? 0.3 : 0) + shakes.reduce((a, [x, long, k]) => a + (t < x ? 0 : k * hit(x + long, Math.max(t, x + long), 0.35)), 0);
 /** Lamplight from the street, through your window, onto a point in the room. */
 const lamplight = (s: Stage, to: V3, power: number) => {
   const w = v(-2.03, 1.77, Z0 + 0.29); // the middle of one pane: a bar across the eyes would look like a mask
@@ -57,7 +57,7 @@ const night = (s: Stage, t: number, o: Night = {}) => {
   room.window.position.copy(v(-2.03, 1.5, Z0).add(rattle(t, 0.006)));
   room.window.rotation.set(0.006 * shake(t) * n1(t * 39, 7), 0, 0);
   if (o.street) p.street.show(t, on);
-  p.pane.show(t, {on, shake: shake(t), crack: 0.34 * eout(crack, crack + 0.16, t) + 0.5 * eout(calls[2][0], calls[2][0] + 0.2, t) * (t > crack ? 1 : 0), lit: 0.1 + 0.25 * on[0]});
+  p.pane.show(t, {on, shake: shake(t), crack: 0.34 * eout(crack, crack + 0.16, t) + 0.5 * eout(shakes[2][0], shakes[2][0] + 0.2, t) * (t > crack ? 1 : 0), lit: 0.1 + 0.25 * on[0]});
   s.ambient('#5f7ba6', '#10141c', o.amb ?? 0.12);
   if (o.moon !== 0) s.spot({from: v(-5.2, 3.7, -4.6), to: v(-0.7, 0.75, 1.2), color: MOON, power: 46 * (o.moon ?? 1), angle: 0.2, soft: 0.6, near: 2, radius: 3.2, bias: 0.03});
   if (o.door && o.hall !== 0) s.spot({from: v(1.0, 2.2, -6.6), to: v(0.9, 0.3, -1.6), color: '#8fb0e6', power: 34 * (o.hall ?? 1), angle: 0.42, soft: 0.8, beam: 0.3, radius: 4, bias: 0.03});
@@ -289,9 +289,9 @@ const UP = (k: number) => {
 
 export const SHOTS: Shot[] = [
   {
-    // 3:13. Then 3:14, and the sound that wakes you.
-    t0: 0,
-    cam: (t) => bedside(t, ss(flip + 0.1, 1.15, t)),
+    // 3:13, and the sound that wakes you. Then 3:14.
+    t0: -lead,
+    cam: (t) => bedside(t, 0.12 * ss(-lead, flip, t) + 0.88 * ss(flip + 0.1, 1.15, t)),
     set: (t, s) => {
       const p = night(s, t, {amb: 0.22, moon: 1.8});
       dresser(s);
@@ -355,11 +355,11 @@ export const SHOTS: Shot[] = [
     enter: 'whipL',
     cam: (t) => {
       const k = eout(crack, crack + 0.5, t, 2);
-      return {pos: v(lerp(0.3, -0.5, k), 1.5, lerp(-0.2, -0.22, k)).add(rattle(t, 0.012)), look: v(-2.05, lerp(1.45, 1.56, k), lerp(-0.34, -0.24, k)), fov: lerp(48, 44, k), focus: 30, blur: 4, shake: 0.8, roll: 0.02 * jolt(t, [crack, calls[2][0]])};
+      return {pos: v(lerp(0.3, -0.5, k), 1.5, lerp(-0.2, -0.22, k)).add(rattle(t, 0.012)), look: v(-2.05, lerp(1.45, 1.56, k), lerp(-0.34, -0.24, k)), fov: lerp(48, 44, k), focus: 30, blur: 4, shake: 0.8, roll: 0.02 * jolt(t, [crack, shakes[2][0]])};
     },
     set: (t, s) => {
       const p = night(s, t, {amb: 0.2, moon: 0, street: true});
-      p.pane.show(t, {shake: shake(t), crack: 0.34 * eout(crack, crack + 0.16, t) + 0.3 * eout(calls[2][0], calls[2][0] + 0.15, t), lit: 0.9});
+      p.pane.show(t, {shake: shake(t), crack: 0.34 * eout(crack, crack + 0.16, t) + 0.3 * eout(shakes[2][0], shakes[2][0] + 0.15, t), lit: 0.9});
       return {exposure: 1.2, vignette: 0.5};
     },
   },
@@ -448,7 +448,7 @@ export const SHOTS: Shot[] = [
     },
     set: (t, s) => {
       const p = night(s, t, {amb: 0.14, moon: 0, street: true});
-      p.pane.show(t, {shake: shake(t), crack: 0.64 + 0.4 * eout(calls[5][0], calls[5][0] + 0.2, t), lit: 0.3, breath: [0.27, 0.08, 0.1, 1]});
+      p.pane.show(t, {shake: shake(t), crack: 0.64, lit: 0.3, breath: [0.27, 0.08, 0.1, 1]});
       atWindow(p, t, {eyes: {size: 0.15 + 0.02 * n1(t * 13, 8), open: 1.18 * blink(t, 17.9), x: 0.12 * n1(t * 5, 9)}});
       streetlight(s, 75);
       return {exposure: 1.2, vignette: 0.55};

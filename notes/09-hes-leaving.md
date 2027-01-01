@@ -1,26 +1,33 @@
 # 09 He's leaving (El Silbón)
 
-- **Video:** `out/09-hes-leaving.mp4` (71.2 s, 1080x1920, 30 fps)
+- **Video:** `out/09-hes-leaving.mp4` (73.6 s, 1080x1920, 30 fps, version 2)
 - **Thumbnail:** `out/09-hes-leaving.jpg`
 - **Replaces video 08** ("Loud means far"), which was finished but never posted. What had to get better: the story, and how El Silbón looks.
 - **Ending:** comment choice, COMMENT A OR B: A PRETEND TO SLEEP or B RUN. The end card says "THE WINNER IS PART 2". The last picture runs into the first one, so the video loops.
 - **Voices (ElevenLabs plugin):** narrator Brian `nPczCjzI2devNBz1zQrb`. Grandma is "Luisa - Narradora de Cuentos" `efcRUax7uSa9kpBwtDPe`, whispering.
 - **Music:** one new suspense track (`audio/f9-music.mp3`), made with the ElevenLabs plugin for the timing of this script, plus a low note made in `scripts/mix9.py`. It stops dead when the wet feet reach your bed, and stays away until his eyes open.
-- **The whistle:** one recorded sound, bent in the same script into the tune of the legend: do, re, mi, fa, sol, la, si, in the key of the music.
+- **The whistle:** he whistles four times, each time the same four notes in one breath of about a second: do, mi, sol, si, every second note of the legend's tune, in the key of the music. One recorded sound, bent in the same script. Each whistle stays at one volume, and nobody speaks over it:
+  1. 0:00, loud, the first sound of the video
+  2. 0:16, just as loud, while he stands under the street lamp
+  3. 0:27, quiet, in your hall
+  4. 0:56, barely there, at your ear
+- **Changed in version 2:** in version 1 he whistled in nearly every scene, and the whistle got quieter and louder around every spoken line. That was unpleasant to listen to. To make room for the four whistles, the picture starts 0.7 s earlier and nearly stands still twice (`lead` and `holds` in `src/leaving/timeline.json`).
 - **Rules bent:** he has a mouth, because he is the Whistler. There is no "Night" label, because this is one story with its own part 2.
 
 ## Script
 
-> *(ear-piercing whistle)*
+> *(whistle 1, loud)*
 > At 3:14 AM, you wake up to an ear-piercing whistle.
 > So loud... your window shakes.
 >
 > You look outside. At the end of the street... there's a man.
 > A hat. A sack. He isn't moving.
+> *(whistle 2, loud)*
 > He's so far away. How can it be this loud?
 >
 > You hide under your blanket. You wait.
 > It gets quieter. And quieter.
+> *(whistle 3, quiet)*
 > He's leaving. You can breathe again.
 >
 > You text your grandma. She grew up in Venezuela.
@@ -34,6 +41,7 @@
 > *Grandma: when he's quiet, he's next to you*
 >
 > *(silence)* You can barely hear him.
+> *(whistle 4, right at your ear)*
 >
 > *Grandma: don't let him know you're awake*
 > Your phone... has been glowing this whole time.
@@ -41,7 +49,7 @@
 > Pretend you're asleep... and hope he didn't see the light.
 > Or run... while you can still hear him.
 
-Only on screen: your first text ("theres a man outside. hes whistling"), two old messages ("que duermas bien mi amor", "goodnight abuela"), a sound line that gets flatter as he comes closer, the three rules (LOUD = FAR AWAY, QUIET = NEXT TO YOU, DON'T LET HIM KNOW), "A REAL LEGEND" and "THE WINNER IS PART 2".
+Only on screen: your first text ("theres a man outside. hes whistling"), two old messages ("que duermas bien mi amor", "goodnight abuela"), a sound line while he whistles (tall on the street, nearly flat in your hall), the three rules (LOUD = FAR AWAY, QUIET = NEXT TO YOU, DON'T LET HIM KNOW), "A REAL LEGEND" and "THE WINNER IS PART 2".
 
 ## What is real
 
@@ -55,14 +63,14 @@ The facts come from web searches and from the sources in the notes of video 08 (
 
 ## Clues nobody says out loud
 
-- The lamps go out one after the other, toward your house, while you hear "it gets quieter" (0:22).
-- Each time the whistle gets quieter it also has less echo. It sounds closer, not farther.
-- Wet bare feet walk through your hall before you hear "he's leaving" (0:24). Your door opens behind those words (0:25).
-- While you text, the door stands open behind you, and soft wet steps come closer (0:31, 0:33, 0:35). It opens all the way while you ask what is in the sack (0:38).
-- Bones knock right after "his father" (0:40).
+- The lamps go out one after the other, toward your house, while you hear "it gets quieter" (0:24).
+- The quieter the whistle, the less echo it has. It sounds closer, not farther.
+- Wet bare feet walk through your hall before you hear "he's leaving" (0:25), and the third whistle comes from there. Your door opens behind those words (0:28).
+- While you text, the door stands open behind you, and soft wet steps come closer (0:34, 0:36, 0:38). It opens all the way while you ask what is in the sack (0:40).
+- Bones knock right after "his father" (0:43).
 - The crickets stop when the lamps go out, and never come back into your room.
-- On the end card he turns to the viewer, and the whistle has stopped (1:08). So nobody can hear him anymore.
-- The tune stops one note early. That missing note is the first sound of the video.
+- After 0:57 he never whistles again. So "run... while you can still hear him" already comes too late.
+- On the end card he turns to the viewer (1:11).
 
 ## Interview answers
 
@@ -89,7 +97,7 @@ YouTube title: When He's Quiet, He's Next to You (El Silbón)
 
 ## Rebuild
 
-The render takes about 25 minutes in a cloud session when it is split into parts that run three at a time. The finished file (63 MB) was joined from single pictures with ffmpeg at crf 22.5 and at most 7 Mbit/s. At crf 25 the darkest parts got blocky.
+The render takes about 25 minutes in a cloud session when it is split into parts that run three at a time. The finished file (68 MB) was joined from single pictures with ffmpeg at crf 22.5 and at most 7 Mbit/s. At crf 25 the darkest parts got blocky.
 
 ```bash
 npm install

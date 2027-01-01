@@ -254,8 +254,8 @@ export class Stage {
     out.updateMatrixWorld(true);
   }
 
-  render(frame: number) {
-    const t = frame / FPS;
+  /** `t` is the moment the shots show, if that is not simply the frame's own time. */
+  render(frame: number, t = frame / FPS) {
     const {shots} = this;
     let i = shots.length - 1;
     while (i > 0 && t < shots[i].t0 - 1e-4) i--;

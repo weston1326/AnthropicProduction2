@@ -4,7 +4,7 @@ import {RuleTag, type Tag} from '../night2/Overlay';
 import {clamp, eout, hit, n1, ss} from '../three/util';
 import {FPS} from '../timeline';
 import {BLUE, Captions, ClockBar, heavy, outline, row, YELLOW} from '../ui/Overlay';
-import {ask, at, captions, flip, LOOP, loudness, off, sent, storyClock} from './timeline';
+import {ask, at, breath, captions, film, flip, LOOP, off, sent, story, storyClock, whistles} from './timeline';
 
 /** On screen from the very first picture. It lands when the clock does. */
 const First: React.FC<{t: number}> = ({t}) =>
@@ -15,16 +15,18 @@ const First: React.FC<{t: number}> = ({t}) =>
     </div>
   ) : null;
 
-/** The whistle as a line, for people who watch without sound: the flatter it gets, the closer he is. */
-const Wave: React.FC<{t: number}> = ({t}) => {
-  // not over the chat: there it would strike through the keys
-  if (t < 1.15 || (t > 29.75 && t < 48.72) || (t > 50.84 && t < 65.86) || t > ask - 0.06) return null;
+/** The whistle as a line, for people who watch without sound: tall while he is far away, nearly flat when he is in your hall. `x` is film time. */
+const Wave: React.FC<{x: number}> = ({x}) => {
+  const now = whistles.find(([t]) => x >= film(t) && x < film(t) + breath);
+  if (!now?.[1]) return null;
+  const u = x - film(now[0]);
+  const k = eout(0, 0.1, u) * (1 - ss(breath - 0.15, breath, u));
   const N = 46;
   return (
-    <svg width={1080} height={200} style={{position: 'absolute', top: 1372, filter: 'drop-shadow(0 0 12px rgba(110,175,255,.95)) drop-shadow(0 2px 6px #000)'}}>
+    <svg width={1080} height={200} style={{position: 'absolute', top: 1372, opacity: k, filter: 'drop-shadow(0 0 12px rgba(110,175,255,.95)) drop-shadow(0 2px 6px #000)'}}>
       {Array.from({length: N}, (_, i) => {
         const e = Math.sin(((i + 0.5) / N) * Math.PI);
-        const h = 3 + 92 * loudness(t) * e * Math.abs(n1(t * 9 + i * 0.5, 3) * 0.7 + n1(t * 19 + i * 1.6, 5) * 0.55);
+        const h = 3 + 92 * now[1] * k * e * Math.abs(n1(x * 9 + i * 0.5, 3) * 0.7 + n1(x * 19 + i * 1.6, 5) * 0.55);
         return <rect key={i} x={172 + i * 16.1} y={100 - h} width={8} height={h * 2} rx={4} fill={BLUE} />;
       })}
     </svg>
@@ -112,12 +114,13 @@ export const CoverText: React.FC = () => (
 );
 
 export const Overlay: React.FC = () => {
-  const t = useCurrentFrame() / FPS;
+  const x = useCurrentFrame() / FPS;
+  const t = story(x);
   const jump = Math.max(hit(flip, t, 0.14), hit(off, t, 0.18), ...sent.map((x) => 0.3 * hit(x, t, 0.12)));
   return (
     <AbsoluteFill>
       <First t={t} />
-      <Wave t={t} />
+      <Wave x={x} />
       {t < at('wake') || t > ask - 0.06 ? null : <Captions t={t} list={captions} />}
       <RuleTag t={t} tags={TAGS} top={1392} />
       <Title t={t} />

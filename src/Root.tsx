@@ -7,7 +7,7 @@ import {TOTAL as TOTAL3} from './flight/timeline';
 import {CoverText as CoverText9, Overlay as Overlay9} from './leaving/Overlay';
 import {COVER as COVER9, SHOTS as SHOTS9} from './leaving/shots';
 import {loadSilbon} from './leaving/silbon';
-import {TOTAL as TOTAL9} from './leaving/timeline';
+import {story as story9, TOTAL as TOTAL9} from './leaving/timeline';
 import {CoverText as CoverText2, Overlay as Overlay2} from './night2/Overlay';
 import {COVER as COVER2, SHOTS as SHOTS2} from './night2/shots';
 import {TOTAL as TOTAL2} from './night2/timeline';
@@ -62,7 +62,7 @@ const FlightCover: React.FC = () => (
 
 const HesLeaving: React.FC<{q: number}> = ({q}) => (
   <AbsoluteFill>
-    <Film q={q} shots={SHOTS9} load={loadSilbon} />
+    <Film q={q} shots={SHOTS9} load={loadSilbon} story={story9} />
     <Overlay9 />
     <Html5Audio src={staticFile('audio/hes-leaving.mp3')} />
   </AbsoluteFill>

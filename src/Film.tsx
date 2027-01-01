@@ -2,6 +2,7 @@ import React, {useLayoutEffect, useRef, useState} from 'react';
 import {AbsoluteFill, cancelRender, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {SHOTS} from './three/shots';
 import {Stage, type Shot} from './three/stage';
+import {FPS} from './timeline';
 
 const FONTS: [string, string, FontFaceDescriptors][] = [
   ['Archivo', 'archivo-latin-wdth-normal', {weight: '100 900', stretch: '62% 125%'}],
@@ -19,8 +20,8 @@ export const loadFonts = () =>
     }),
   ));
 
-/** The 3D picture. `q` lowers the internal resolution for quick looks. `load` fetches what a film needs besides the fonts. */
-export const Film: React.FC<{q: number; shots?: Shot[]; load?: () => Promise<unknown>}> = ({q, shots = SHOTS, load}) => {
+/** The 3D picture. `q` lowers the internal resolution for quick looks. `load` fetches what a film needs besides the fonts. `story` says which moment of the shots a second of the film shows. */
+export const Film: React.FC<{q: number; shots?: Shot[]; load?: () => Promise<unknown>; story?: (film: number) => number}> = ({q, shots = SHOTS, load, story}) => {
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -33,9 +34,9 @@ export const Film: React.FC<{q: number; shots?: Shot[]; load?: () => Promise<unk
   useLayoutEffect(() => {
     if (!ready) return;
     stage.current ??= new Stage(canvas.current!, Math.round(width * q), Math.round(height * q), shots);
-    stage.current.render(frame);
+    stage.current.render(frame, story?.(frame / FPS));
     continueRender(handle);
-  }, [frame, ready, handle, width, height, q, shots]);
+  }, [frame, ready, handle, width, height, q, shots, story]);
   return (
     <AbsoluteFill style={{backgroundColor: '#000'}}>
       <canvas ref={canvas} style={{width: '100%', height: '100%'}} />
