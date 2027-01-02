@@ -182,7 +182,8 @@ export class Bath {
     mesh(new THREE.SphereGeometry(0.068, 32, 24), this.bulb, g, LAMP.toArray() as [number, number, number], false);
     mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.035, 30), brass, g, [LAMP.x, LAMP.y, BACK + 0.02], false).rotation.x = Math.PI / 2;
 
-    for (const [z, k] of [[-1.28, 0.8], [-1.5, 1], [-1.72, 1], [-1.95, 1.1], [-2.35, 1.2]]) {
+    // none of them may cut through her: what stood before it would be black, the rest brown
+    for (const [z, k] of [[-1.28, 0.8], [-1.5, 1], [-1.72, 1], [-2.22, 1.1], [-2.35, 1.2]]) {
       const o = mesh(new THREE.PlaneGeometry(2.2, 1.35 * k), this.steam, g, [0, LEVEL + 0.01 + 0.675 * k, z], false);
       o.receiveShadow = false;
     }

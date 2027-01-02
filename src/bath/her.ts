@@ -120,23 +120,28 @@ class Hair {
     const R = rng(31);
     const THIN = 15;
     const COUNT = 220;
+    const ROPE = 4; // wet hair runs together: so many neighbours go nearly the same way
+    const ropes = Array.from({length: Math.ceil(COUNT / 2 / ROPE) * 2}, () => ({seed: R() * 100, reach: R()}));
     for (let i = 0; i < COUNT; i++) {
-      const u = (i + R()) / COUNT; // 0 at the forehead, 1 low at the back of the head
+      const n = Math.floor((i >> 1) / ROPE);
+      const rope = ropes[n * 2 + (i % 2)];
+      const u = lerp((i + R()) / COUNT, ((n + 0.5) * 2 * ROPE) / COUNT, 0.6); // 0 at the forehead, 1 low at the back of the head
       const a = lerp(0.66, 2.9, u ** 0.85);
       const side = i % 2 ? 1 : -1;
       const rear = ss(0.3, 0.55, u);
-      const x = side * (0.002 + 0.074 * R() * rear);
+      const x = side * (0.0016 + 0.0022 * R() + 0.074 * R() * rear);
       const k = Math.sqrt(1 - (x / SKULL[0].r.x) ** 2);
       this.locks.push({
         root: v(x, SKULL[0].c.y + Math.sin(a) * SKULL[0].r.y * 1.02 * k, SKULL[0].c.z + Math.cos(a) * SKULL[0].r.z * 1.04 * k),
         side: side * lerp(1, 0.12 * R(), rear),
-        reach: lerp(0.066 + 0.012 * R(), 0.075, rear),
+        reach: lerp(0.066 + 0.012 * lerp(R(), rope.reach, 0.6), 0.075, rear),
         long: lerp(0.58, 0.95, R()),
-        seed: R() * 100,
-        strands: Array.from({length: THIN + 1}, (_, n) => ({off: n ? v(R() - 0.5, (R() - 0.5) * 0.6, R() - 0.5).multiplyScalar(0.034) : v(), r: n ? 0.00035 + 0.00055 * R() : 0.0032, len: n ? 0.72 + 0.28 * R() : 0.9})),
+        seed: rope.seed + 0.8 * R(),
+        strands: Array.from({length: THIN + 1}, (_, n) => ({off: n ? v(R() - 0.5, (R() - 0.5) * 0.6, R() - 0.5).multiplyScalar(0.026) : v(), r: n ? 0.00035 + 0.00055 * R() : 0.0032, len: n ? 0.72 + 0.28 * R() : 0.9})),
       });
     }
-    const m = std({color: '#0b0a0b', roughness: 0.38, envMap: env, envMapIntensity: 0.08, side: THREE.DoubleSide});
+    // little shine: the lamp right behind her head would turn black hair brown
+    const m = new THREE.MeshPhysicalMaterial({color: '#0b0a0b', roughness: 0.3, specularIntensity: 0.3, envMap: env, envMapIntensity: 0.08, side: THREE.DoubleSide});
     const make = (per: number) => {
       const {N} = Hair;
       const rows = this.locks.length * per;
@@ -172,7 +177,7 @@ class Hair {
       {c: mix(top, mid, 0.55), r: v(0.145, 0.2, 0.126)},
     ];
     const at = Array.from({length: N}, () => v());
-    const [T_, A, B, p, d, h, c0, out] = [v(), v(), v(), v(), v(), v(), v(), v()];
+    const [T_, A, B, p, d, h, c0, out, off] = [v(), v(), v(), v(), v(), v(), v(), v(), v()];
     const kThick = {k: 0};
     const kThin = {k: 0};
     const put = (o: THREE.Mesh, c: {k: number}, l: Lock, s: Lock['strands'][number], w: number) => {
@@ -184,20 +189,25 @@ class Hair {
         A.set(0.31, 0.11, 0.94).addScaledVector(T_, -(0.31 * T_.x + 0.11 * T_.y + 0.94 * T_.z)).normalize();
         B.crossVectors(T_, A);
         const r = s.r * (w ? (0.3 + 0.7 * ss(0.1, 0.45, u)) * (1 - 0.93 * ss(0.5, 1, u)) * (1 + 0.3 * n1(u * 7 + l.seed, 8)) : 1 - 0.8 * u * u);
-        const gather = ss(-0.06, 0.12, u) * (0.2 + 0.8 * (1 - ss(0.12, 0.62, u))) * (1 + 0.5 * n1(u * 4 + s.r * 9e4, 2)); // wet hair runs together into ropes
+        const gather = ss(0, 0.12, u) * (0.25 + 0.75 * (1 - ss(0.12, 0.62, u))) * (1 + 0.5 * n1(u * 4 + s.r * 9e4, 2)); // wet hair runs together into ropes
         const k = u * s.len * (N - 1);
         c0.lerpVectors(at[Math.floor(k)], at[Math.min(N - 1, Math.floor(k) + 1)], k % 1);
         // on her head the strands shade like one wet surface; on their own they look like wire
         out.copy(c0).sub(head.position).setY(Math.max(-0.02, c0.y - head.position.y - 0.02)).normalize();
-        const flat = lerp(0.88, 0.45, ss(0.12, 0.5, u));
+        const flat = lerp(0.77, 0.45, ss(0.12, 0.5, u));
+        // wet hair clings: on her head a strand lies beside the next one, not on top of it
+        off.copy(s.off).multiplyScalar(gather);
+        off.y *= 0.5;
+        off.addScaledVector(out, -0.85 * (1 - ss(0.3, 0.6, u)) * off.dot(out));
+        out.addScaledVector(s.off, 55).normalize(); // every lock is round
         for (let j = 0; j < 4; j++) {
           const x = j === 0 ? 1 : j === 2 ? -1 : 0;
           const y = j === 1 ? 1 : j === 3 ? -1 : 0;
           const n = c.k * 3;
           const [nx, ny, nz] = [A.x * x + B.x * y, A.y * x + B.y * y, A.z * x + B.z * y];
-          P[n] = c0.x + s.off.x * gather + nx * r;
-          P[n + 1] = c0.y + s.off.y * gather * 0.5 + ny * r;
-          P[n + 2] = c0.z + s.off.z * gather + nz * r;
+          P[n] = c0.x + off.x + nx * r;
+          P[n + 1] = c0.y + off.y + ny * r;
+          P[n + 2] = c0.z + off.z + nz * r;
           M[n] = lerp(nx, out.x, flat);
           M[n + 1] = lerp(ny, out.y, flat);
           M[n + 2] = lerp(nz, out.z, flat);
@@ -222,7 +232,7 @@ class Hair {
         for (const e of [...SKULL, NAPE]) {
           p.copy(at[i]).sub(head.position).applyQuaternion(inv).sub(e.c).divide(e.r);
           const m = p.length();
-          const lift = 1.03 + 0.05 * (((l.seed * 7.3) % 1) + 0) * ss(0, 0.2, u);
+          const lift = 1.03 + 0.05 * ((l.seed * 7.3) % 1) * ss(0, 0.2, u) + 0.045 * ss(0, 0.07, u) * (1 - ss(0.1, 0.35, u)); // a dip along the parting
           if (m < lift) at[i].copy(p.multiplyScalar(lift / m).multiply(e.r).add(e.c).applyQuaternion(q).add(head.position));
         }
         for (const e of body) {
@@ -371,6 +381,11 @@ export class Llorona {
       tube.set(pts.map(([x, y, z]) => v(x / 100, y / 100, z / 100 + lift)), r);
       return mesh(tube.geo, m, f.head);
     };
+    // the parting: a thin, uneven line of scalp
+    line(
+      Array.from({length: 24}, (_, i) => 0.6 + i * 0.07).map((a) => [0, (SKULL[0].c.y + Math.sin(a) * SKULL[0].r.y * 0.99) * 100, (SKULL[0].c.z + Math.cos(a) * SKULL[0].r.z * 0.99) * 100]),
+      (u) => 0.0017 * (1 + 0.35 * Math.sin(u * 31) * Math.sin(u * 17 + 1)), 0, std({color: '#5a5c6b', roughness: 0.6}),
+    );
     const wet = std({color: '#0d0b0b', roughness: 0.25});
     lines.wisps.forEach((p, i) => {
       for (const k of [0, 1, 2]) line(p.map(([x, y, z], j) => [x + 0.13 * k * Math.sin(j / 3 + i) + 0.05 * k, y, z]), (u) => 0.00042 * (1 - 0.7 * u), 0.0006, wet);
