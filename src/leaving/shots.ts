@@ -10,7 +10,7 @@ import {chat} from './screens';
 import {set, type Print, type Set} from './set';
 import type {Act, Silbon} from './silbon';
 import {FAR, G, Z0} from './street';
-import {ask, at, crack, drops, eyes, flip, lamps, lead, light, LOOP, off, opens, rug, seen, shakes, steps, storyClock} from './timeline';
+import {ask, at, crack, drops, eyes, film, flip, lamps, light, LOOP, off, opens, rug, seen, shakes, steps, story, storyClock, whistles} from './timeline';
 
 type P3 = [number, number, number];
 const LAMP = '#ffbe7a';
@@ -18,14 +18,16 @@ const MOON = '#9dbcff';
 const SCREEN = '#a9cbff';
 const CLOCK = '#ff3a26';
 
+/** When he whistles on the street, for the first and for the second time, and in your hall. Seconds of film, because the story nearly stands still there. */
+const [W1, W2, W3] = whistles.map(([t]) => film(t));
 /** How hard his whistle shakes the room. */
-const shake = (t: number) => (t < 19 ? 0.3 : 0) + shakes.reduce((a, [x, long, k]) => a + (t < x ? 0 : k * hit(x + long, Math.max(t, x + long), 0.35)), 0);
+const shake = (t: number) => (t < 19 ? 0.3 : 0) + shakes.reduce((a, [x, long, k]) => a + (t < x ? 0 : k * hit(film(x) + long, Math.max(film(t), film(x) + long), 0.35)), 0);
 /** Lamplight from the street, through your window, onto a point in the room. */
 const lamplight = (s: Stage, to: V3, power: number) => {
   const w = v(-2.03, 1.77, Z0 + 0.29); // the middle of one pane: a bar across the eyes would look like a mask
   s.spot({from: w.clone().add(w.clone().sub(to).setLength(5)), to, color: LAMP, power, angle: 0.14, soft: 0.5, near: 3, radius: 3, bias: 0.04});
 };
-const rattle = (t: number, k = 1) => v(n1(t * 41, 1), n1(t * 47, 2), n1(t * 44, 3)).multiplyScalar(k * shake(t));
+const rattle = (t: number, k = 1) => v(n1(film(t) * 41, 1), n1(film(t) * 47, 2), n1(film(t) * 44, 3)).multiplyScalar(k * shake(t));
 /** How bright each street lamp still is, nearest first. */
 const burning = (t: number) => lamps.map((x) => (t < x ? 1 : 0.35 * hit(x, t, 0.04)));
 
@@ -56,8 +58,8 @@ const night = (s: Stage, t: number, o: Night = {}) => {
   room.wear(o.duvet ?? 'lie', o.pull);
   room.window.position.copy(v(-2.03, 1.5, Z0).add(rattle(t, 0.006)));
   room.window.rotation.set(0.006 * shake(t) * n1(t * 39, 7), 0, 0);
-  if (o.street) p.street.show(t, on);
-  p.pane.show(t, {on, shake: shake(t), crack: 0.34 * eout(crack, crack + 0.16, t) + 0.5 * eout(shakes[2][0], shakes[2][0] + 0.2, t) * (t > crack ? 1 : 0), lit: 0.1 + 0.25 * on[0]});
+  if (o.street) p.street.show(film(t), on);
+  p.pane.show(t, {on, shake: shake(t), crack: 0.34 * eout(crack, crack + 0.16, t) + 0.5 * eout(shakes[1][0], shakes[1][0] + 0.2, t) * (t > crack ? 1 : 0), lit: 0.1 + 0.25 * on[0]});
   s.ambient('#5f7ba6', '#10141c', o.amb ?? 0.12);
   if (o.moon !== 0) s.spot({from: v(-5.2, 3.7, -4.6), to: v(-0.7, 0.75, 1.2), color: MOON, power: 46 * (o.moon ?? 1), angle: 0.2, soft: 0.6, near: 2, radius: 3.2, bias: 0.03});
   if (o.door && o.hall !== 0) s.spot({from: v(1.0, 2.2, -6.6), to: v(0.9, 0.3, -1.6), color: '#8fb0e6', power: 34 * (o.hall ?? 1), angle: 0.42, soft: 0.8, beam: 0.3, radius: 4, bias: 0.03});
@@ -157,9 +159,9 @@ const pose = (h: Silbon, q: Pose, o: Omit<Act, 'sack' | 'grip'>, sack: {yaw: num
   h.f.pose(q);
   h.pose(q, {...o, grip: ['claw', 'fist'], sack: {...sack, at: h.f.grips[1].getWorldPosition(v()).add(v(0, -0.09, 0))}});
 };
-/** Under the last street lamp. He never moves. */
+/** Under the last street lamp. He never moves, except once: when the last note falls, his head sinks to one side with it. */
 const faraway = (s: Stage, p: Set, t: number) => {
-  pose(p.him, {at: FAR.toArray() as P3, yaw: Math.PI / 2, lean: 0.06, curve: 0.3, head: [0.04, 0.2, 0.06], L: {to: [0.3, 0.98, 0.1], curl: 0.4}, R: {to: [-0.33, 0.9, 0.16], dir: [0, -1, 0.1], palm: [0.3, 0, -1]}}, {t, pupils: 0, sway: 0.15});
+  pose(p.him, {at: FAR.toArray() as P3, yaw: Math.PI / 2, lean: 0.06, curve: 0.3, head: [0.04, 0.2, 0.06 + 0.42 * ss(W2 + 1.8, W2 + 3, film(t))], L: {to: [0.3, 0.98, 0.1], curl: 0.4}, R: {to: [-0.33, 0.9, 0.16], dir: [0, -1, 0.1], palm: [0.3, 0, -1]}}, {t: film(t), pupils: 0, sway: 0.15});
   s.spot({from: FAR.clone().add(v(1.3, 5.6, 0.1)), to: FAR.clone().add(v(0, 0.6, 0)), color: LAMP, power: 330 * burning(t)[4], angle: 0.5, soft: 0.8, radius: 3, near: 1});
 };
 /** He put the sack down on your bed and still holds its neck. */
@@ -201,10 +203,11 @@ const view = (s: Stage, t: number, o: {glass?: boolean; on?: number[]} = {}) => 
   p.pane.mesh.visible = Boolean(o.glass);
   return p;
 };
-/** The same street with nothing of your house in front. `t` stands still at a moment when all lamps burn. */
+/** The same street with nothing of your house in front. He stands there like at the moment you first saw him. */
 const LIT = [1, 1, 1, 1, 1];
+const FIRST = 10.5;
 const alone = (s: Stage, t: number) => {
-  const p = view(s, 14, {on: LIT});
+  const p = view(s, FIRST, {on: LIT});
   p.street.show(t, LIT);
   s.room.group.visible = false;
 };
@@ -240,8 +243,8 @@ const atWindow = (p: Set, t: number, o: {z?: number; to?: V3; eyes?: Partial<Eye
 /** No shadows: the bars of the window would cut your face in half. */
 const streetlight = (s: Stage, power: number) => s.spot({from: v(-8, 2.9, 3.2), to: v(-1.7, 1.24, -0.06), color: LAMP, power, angle: 0.13, soft: 0.7, shadow: false});
 
-/** Where his feet were: down the hall to your door, then across your room to the bed. */
-const HALL: Print[] = steps.map((t0, i) => ({at: v(1 + (i % 2 ? 0.12 : -0.1), 0.004, -5.05 + i * 0.72), yaw: 0.04 - 0.08 * (i % 2), t0, left: i % 2 === 1}));
+/** Where his feet were: down the hall to your door (in seconds of film), then across your room to the bed. */
+const HALL: Print[] = steps.map((t0, i) => ({at: v(1 + (i % 2 ? 0.12 : -0.1), 0.004, -5.9 + i * 0.6), yaw: 0.04 - 0.08 * (i % 2), t0: film(t0), left: i % 2 === 1}));
 const ROOM: Print[] = [
   {at: v(0.93, 0.019, -1.55), yaw: -0.2, t0: 26, left: false},
   {at: v(0.95, 0.019, -0.85), yaw: -0.24, t0: 26.3, left: true},
@@ -250,6 +253,18 @@ const ROOM: Print[] = [
   {at: v(0.3, 0.004, 0.86), yaw: -1.5, t0: rug[2], left: false},
   {at: v(0.31, 0.004, 1.12), yaw: -1.62, t0: rug[2] + 0.12, left: true},
 ];
+
+/** Your hall, from your door. */
+const hall = (t: number, s: Stage) => {
+  const p = set(s);
+  s.room.runner.visible = false;
+  s.room.farDoor.rotation.y = -1.95;
+  s.room.farGlow.color.set('#6d93d6').multiplyScalar(0.12);
+  s.ambient('#5f7ba6', '#0b0e14', 0.07);
+  s.spot({from: v(1.0, 2.1, -10.3), to: v(1.0, 0.1, -3.6), color: '#9fc0f5', power: 72, angle: 0.3, soft: 0.6, beam: 0.05, radius: 4, bias: 0.03});
+  p.walk(film(t), HALL, 0);
+  return {exposure: 1.25, vignette: 0.5};
+};
 
 /** Him behind you, bent over your bed. `glow` is the phone, without it only the red clock is left.
  *  `low` is how far he has come down: 1 over you, 2 a hand's breadth from your face. `turn` 1 looks at you, 0 at the camera. */
@@ -287,16 +302,19 @@ const UP = (k: number) => {
 
 // ---------------------------------------------------------------- shots
 
+/** Cuts in the middle of a whistle, in seconds of film: to the glass, to his head, down to the floor of the hall. */
+const [GLASS, TILT, FLOOR] = [W1 + 1.7, W2 + 1.5, W3 + 1.1];
+
 export const SHOTS: Shot[] = [
   {
-    // 3:13, and the sound that wakes you. Then 3:14.
-    t0: -lead,
-    cam: (t) => bedside(t, 0.12 * ss(-lead, flip, t) + 0.88 * ss(flip + 0.1, 1.15, t)),
+    // 3:13. Then 3:14.
+    t0: 0,
+    cam: (t) => bedside(t, 0.12 * ss(0, flip, t) + 0.88 * ss(flip + 0.1, 1.15, t)),
     set: (t, s) => {
       const p = night(s, t, {amb: 0.22, moon: 1.8});
       dresser(s);
       s.room.glass.position.add(rattle(t, 0.0012));
-      s.room.ripple(0.0024 * Math.min(1.3, shake(t)), t * 34);
+      s.room.ripple(0.0024 * Math.min(1.3, shake(t)), film(t) * 34);
       asleep(p, t);
       return {exposure: 1.35, vignette: 0.45};
     },
@@ -319,32 +337,42 @@ export const SHOTS: Shot[] = [
     },
   },
   {
-    // Hands over your ears.
+    // You sit up and listen. Then he whistles, and your hands fly to your ears.
     t0: 3.1,
     enter: 'push',
-    cam: (t) => ({pos: v(lerp(-0.3, -0.38, ss(3.1, 5.1, t)), 1.2, lerp(0.2, 0.42, ss(3.1, 5.1, t))).add(rattle(t, 0.008)), look: v(-0.63, 1.1, 1.45), fov: 40, focus: v(-0.63, 1.1, 1.35), blur: 13, shake: 0.7}),
+    cam: (t) => {
+      const x = film(t);
+      const k = ss(3.1, GLASS + 0.3, x);
+      return {pos: v(lerp(-0.3, -0.42, k), 1.2, lerp(0.18, 0.34, k)).add(rattle(t, 0.008)), look: v(-0.6, 1.1, 1.45), fov: lerp(42, 39, eout(W1, W1 + 0.25, x)), focus: v(-0.63, 1.1, 1.35), blur: 13, shake: 0.7, roll: 0.03 * jolt(x, [W1])};
+    },
     set: (t, s) => {
+      const x = film(t);
       const up = eout(3.0, 3.35, t);
+      const hurt = eout(W1 + 0.04, W1 + 0.3, x);
       const p = night(s, t, {amb: 0.16, moon: 0});
       const q = rattle(t, 0.012);
-      const o: Bed = {up: lerp(0.5, 1.3, up), to: v(-0.75, 1.0 + q.x, -0.6), crown: v(0.1 * q.y, 1, 0), eyes: {...FEAR, open: lerp(1.15, 0.5, ss(4.6, 4.9, t))}};
+      const o: Bed = {up: lerp(0.5, 1.3, up), to: v(-0.75, 1.0 - 0.15 * hurt + q.x, -0.6), crown: v(0.1 * q.y, 1, 0), eyes: {...FEAR, size: lerp(0.15, 0.1, hurt), open: lerp(1.17, 0.05, eout(W1 + 0.02, W1 + 0.14, x) * (1 - eout(W1 + 0.42, W1 + 0.62, x)))}};
       lie(p, o);
-      const ear = (k: number): Hand => ({world: true, to: p.lying.head.localToWorld(v(k * 0.168, -0.055 + q.y, 0.0)).toArray() as P3, dir: [-k * 0.12, 1, 0.1], palm: [k, 0, 0], curl: 0.12, pole: [-k, -0.3, -0.4]});
-      lie(p, {...o, L: ear(1), R: ear(-1)});
+      const hand = (k: number): Hand => {
+        const go = (a: V3, b: V3) => mix(a, b, hurt).toArray() as P3;
+        return {world: true, to: go(v(-0.63 - k * 0.17, 0.8, 1.22), p.lying.head.localToWorld(v(k * 0.168, -0.055 + q.y, 0))), dir: go(v(0, 0.1, -1), v(-k * 0.12, 1, 0.1)), palm: go(v(0, -1, 0), v(k, 0, 0)), curl: lerp(0.4, 0.12, hurt), pole: [-k, -0.3, -0.4]};
+      };
+      lie(p, {...o, L: hand(1), R: hand(-1)});
       lamplight(s, v(-0.63, 1.12, 1.42), 90);
       return {exposure: 1.25, vignette: 0.5};
     },
   },
   {
     // So loud that the water jumps.
-    t0: 5.1,
-    cam: (t) => ({pos: v(lerp(0.6, 0.52, ss(5.1, 6.3, t)), 0.8, 1.55).add(rattle(t, 0.002)), look: v(0.26, 0.585, 1.84), fov: 25, focus: v(0.28, 0.6, 1.82), blur: 24, shake: 0.3, roll: 0.02}),
+    t0: story(GLASS),
+    cam: (t) => ({pos: v(lerp(0.6, 0.5, ss(GLASS, film(6.3), film(t))), 0.8, 1.55).add(rattle(t, 0.002)), look: v(0.26, 0.585, 1.84), fov: 25, focus: v(0.28, 0.6, 1.82), blur: 24, shake: 0.3, roll: 0.02}),
     set: (t, s) => {
       night(s, t, {amb: 0.16});
       s.room.clock.rotation.y = 2.35;
       s.room.clock.position.set(-0.09, 0.52, 0.115);
-      s.room.glass.position.set(0.1 + 0.02 * ss(5.1, 6.3, t), 0.52, -0.08 - 0.05 * ss(5.1, 6.3, t)).add(rattle(t, 0.0014));
-      s.room.ripple(0.0034 * Math.min(1.3, shake(t) + 0.3), t * 34);
+      const creep = ss(GLASS, W1 + 3.3, film(t));
+      s.room.glass.position.set(0.1 + 0.02 * creep, 0.52, -0.08 - 0.05 * creep).add(rattle(t, 0.0014));
+      s.room.ripple(0.0034 * Math.min(1.3, shake(t) + 0.3), film(t) * 34);
       s.spot({from: v(-0.3, 1.2, 1.2), to: v(0.26, 0.58, 1.84), color: SCREEN, power: 0.6, angle: 0.5, soft: 1, radius: 6});
       return {exposure: 1.25, vignette: 0.6};
     },
@@ -355,11 +383,11 @@ export const SHOTS: Shot[] = [
     enter: 'whipL',
     cam: (t) => {
       const k = eout(crack, crack + 0.5, t, 2);
-      return {pos: v(lerp(0.3, -0.5, k), 1.5, lerp(-0.2, -0.22, k)).add(rattle(t, 0.012)), look: v(-2.05, lerp(1.45, 1.56, k), lerp(-0.34, -0.24, k)), fov: lerp(48, 44, k), focus: 30, blur: 4, shake: 0.8, roll: 0.02 * jolt(t, [crack, shakes[2][0]])};
+      return {pos: v(lerp(0.3, -0.5, k), 1.5, lerp(-0.2, -0.22, k)).add(rattle(t, 0.012)), look: v(-2.05, lerp(1.45, 1.56, k), lerp(-0.34, -0.24, k)), fov: lerp(48, 44, k), focus: 30, blur: 4, shake: 0.8, roll: 0.02 * jolt(t, [crack, shakes[1][0]])};
     },
     set: (t, s) => {
       const p = night(s, t, {amb: 0.2, moon: 0, street: true});
-      p.pane.show(t, {shake: shake(t), crack: 0.34 * eout(crack, crack + 0.16, t) + 0.3 * eout(shakes[2][0], shakes[2][0] + 0.15, t), lit: 0.9});
+      p.pane.show(t, {shake: shake(t), crack: 0.34 * eout(crack, crack + 0.16, t) + 0.3 * eout(shakes[1][0], shakes[1][0] + 0.15, t), lit: 0.9});
       return {exposure: 1.2, vignette: 0.5};
     },
   },
@@ -417,9 +445,19 @@ export const SHOTS: Shot[] = [
     },
   },
   {
-    // He isn't moving.
+    // He isn't moving. He only whistles.
     t0: 13.68,
-    cam: (t) => road(ss(13.4, 15.4, t)),
+    cam: (t) => road(ss(film(13.4), TILT + 0.4, film(t))),
+    set: (t, s) => {
+      view(s, t);
+      s.room.group.visible = false;
+      return {exposure: 1.3, vignette: 0.5};
+    },
+  },
+  {
+    // The last note falls, and his head sinks with it.
+    t0: story(TILT),
+    cam: (t) => ({...road(1), fov: lerp(8.5, 7.2, ss(TILT, film(15.25), film(t))), look: FAR.clone().add(v(0, 1.75, 0))}),
     set: (t, s) => {
       view(s, t);
       s.room.group.visible = false;
@@ -508,17 +546,20 @@ export const SHOTS: Shot[] = [
   {
     // Wet feet in your hall.
     t0: 23.62,
-    cam: (t) => ({pos: v(0.98, lerp(0.62, 0.5, ss(23.62, 25.4, t)), lerp(-2.42, -2.5, ss(23.62, 25.4, t))), look: v(1.0, 0.1, -4.4), fov: 48, focus: lerp(2.2, 0.9, ss(24.2, 25.1, t)), blur: 13, shake: 0.5}),
-    set: (t, s) => {
-      const p = set(s);
-      s.room.runner.visible = false;
-      s.room.farDoor.rotation.y = -1.95;
-      s.room.farGlow.color.set('#6d93d6').multiplyScalar(0.12);
-      s.ambient('#5f7ba6', '#0b0e14', 0.07);
-      s.spot({from: v(1.0, 2.1, -10.3), to: v(1.0, 0.1, -3.6), color: '#9fc0f5', power: 72, angle: 0.3, soft: 0.6, beam: 0.05, radius: 4, bias: 0.03});
-      p.walk(t, HALL);
-      return {exposure: 1.25, vignette: 0.5};
+    cam: (t) => {
+      const k = ss(film(23.62), FLOOR, film(t));
+      return {pos: v(0.98, lerp(0.66, 0.5, k), lerp(-2.42, -2.55, k)), look: v(1.0, 0.1, -4.4), fov: 48, focus: lerp(3, 1.9, k), blur: 13, shake: 0.5};
     },
+    set: hall,
+  },
+  {
+    // One step for every note, right up to your door.
+    t0: story(FLOOR),
+    cam: (t) => {
+      const k = ss(FLOOR, film(25.36), film(t));
+      return {pos: v(1.03, lerp(0.46, 0.38, k), -2.34), look: v(1.05, 0, lerp(-3.15, -3.0, k)), fov: 50, focus: lerp(1.25, 0.72, ss(W3 + 2, W3 + 2.4, film(t))), blur: 13, shake: 0.5};
+    },
+    set: hall,
   },
   {
     // And your door.
@@ -606,7 +647,7 @@ export const SHOTS: Shot[] = [
     enter: 'whipR',
     cam: (t) => outside(20, lerp(14, 11.5, ss(44.74, 46.3, t)), 1.9),
     set: (t, s) => {
-      view(s, 14, {on: LIT}).street.show(t, LIT);
+      view(s, FIRST, {on: LIT}).street.show(t, LIT);
       return {exposure: 1.3, sat: 0.75, vignette: 0.6};
     },
   },

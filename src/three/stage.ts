@@ -254,8 +254,8 @@ export class Stage {
     out.updateMatrixWorld(true);
   }
 
-  /** `t` is the moment the shots show, if that is not simply the frame's own time. */
-  render(frame: number, t = frame / FPS) {
+  /** `t` is the moment the shots show, if that is not simply the frame's own time. `before` is when the shutter opened. */
+  render(frame: number, t = frame / FPS, before = t - 0.55 / FPS) {
     const {shots} = this;
     let i = shots.length - 1;
     while (i > 0 && t < shots[i].t0 - 1e-4) i--;
@@ -276,13 +276,13 @@ export class Stage {
       if (s.exit === 'push') z *= 1 - 0.55 * Math.pow(clamp((x - (end - 0.14)) / 0.14), 2.5);
       return z;
     };
-    const shutter = 0.55 / FPS;
-    const past = Math.max(t - shutter, s.t0);
+    const past = Math.max(before, s.t0);
+    const off = frame / FPS - t; // the hand that holds the camera never stands still, not even when the story does
     const c0 = s.cam(past, this);
-    this.aim({...c0, fov: c0.fov * zoom(past)}, past, whip(past), this.cam);
+    this.aim({...c0, fov: c0.fov * zoom(past)}, past + off, whip(past), this.cam);
     const prev = this.cam.projectionMatrix.clone().multiply(this.cam.matrixWorldInverse);
     const c = s.cam(t, this);
-    this.aim({...c, fov: c.fov * zoom(t)}, t, whip(t), this.cam);
+    this.aim({...c, fov: c.fov * zoom(t)}, t + off, whip(t), this.cam);
     const now = this.cam.projectionMatrix.clone().multiply(this.cam.matrixWorldInverse);
     const focus = c.focus === undefined ? c.pos.distanceTo(c.look) : typeof c.focus === 'number' ? c.focus : c.focus.clone().sub(this.cam.position).dot(this.cam.getWorldDirection(v()));
     // blur only what visibly moves: more than a pixel and a half while the shutter is open
@@ -295,6 +295,6 @@ export class Stage {
           const b = p.applyMatrix4(prev);
           moved = Math.max(moved, Math.hypot((a.x - b.x) * 540, (a.y - b.y) * 960));
         }
-    this.post.render(this.scene, this.cam, moved > 1.5 && !look.glitch ? prev : null, look, {focus: Math.max(0.05, focus), blur: c.blur ?? 22, max: 26}, this.beams, t, (frame % 977) + 1);
+    this.post.render(this.scene, this.cam, moved > 1.5 && !look.glitch ? prev : null, look, {focus: Math.max(0.05, focus), blur: c.blur ?? 22, max: 26}, this.beams, t + off, (frame % 977) + 1);
   }
 }

@@ -88,8 +88,8 @@ export class Set {
     for (const o of s.extra.children) o.visible = false; // built in the middle of a frame, after the stage hid everything
   }
 
-  /** Wet footprints. Each one is there from its `t0` on. */
-  walk(t: number, list: Print[]) {
+  /** Wet footprints. Each one is there from its `t0` on. `shine` is how much of your warm room they mirror. */
+  walk(t: number, list: Print[], shine = 1.1) {
     list.forEach(({at, yaw, t0, left}, i) => {
       const m = this.prints[i];
       m.visible = t >= t0;
@@ -99,6 +99,7 @@ export class Set {
       m.scale.set((left ? -1 : 1) * (0.86 + 0.14 * k), 0.9 + 0.1 * k, 1);
       m.material.side = THREE.DoubleSide;
       m.material.opacity = 0.9 * k;
+      m.material.envMapIntensity = shine;
     });
   }
 }

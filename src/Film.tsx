@@ -34,7 +34,7 @@ export const Film: React.FC<{q: number; shots?: Shot[]; load?: () => Promise<unk
   useLayoutEffect(() => {
     if (!ready) return;
     stage.current ??= new Stage(canvas.current!, Math.round(width * q), Math.round(height * q), shots);
-    stage.current.render(frame, story?.(frame / FPS));
+    stage.current.render(frame, story?.(frame / FPS), story?.((frame - 0.55) / FPS));
     continueRender(handle);
   }, [frame, ready, handle, width, height, q, shots, story]);
   return (

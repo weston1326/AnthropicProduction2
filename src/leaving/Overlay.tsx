@@ -20,13 +20,13 @@ const Wave: React.FC<{x: number}> = ({x}) => {
   const now = whistles.find(([t]) => x >= film(t) && x < film(t) + breath);
   if (!now?.[1]) return null;
   const u = x - film(now[0]);
-  const k = eout(0, 0.1, u) * (1 - ss(breath - 0.15, breath, u));
+  const k = eout(0, 0.25, u) * (1 - ss(breath - 0.4, breath, u));
   const N = 46;
   return (
     <svg width={1080} height={200} style={{position: 'absolute', top: 1372, opacity: k, filter: 'drop-shadow(0 0 12px rgba(110,175,255,.95)) drop-shadow(0 2px 6px #000)'}}>
       {Array.from({length: N}, (_, i) => {
         const e = Math.sin(((i + 0.5) / N) * Math.PI);
-        const h = 3 + 92 * now[1] * k * e * Math.abs(n1(x * 9 + i * 0.5, 3) * 0.7 + n1(x * 19 + i * 1.6, 5) * 0.55);
+        const h = 3 + 92 * now[1] * k * e * Math.abs(n1(x * 4 + i * 0.5, 3) * 0.7 + n1(x * 7 + i * 1.6, 5) * 0.55);
         return <rect key={i} x={172 + i * 16.1} y={100 - h} width={8} height={h * 2} rx={4} fill={BLUE} />;
       })}
     </svg>

@@ -1,23 +1,24 @@
 # 09 He's leaving (El Silbón)
 
-- **Video:** `out/09-hes-leaving.mp4` (73.6 s, 1080x1920, 30 fps, version 2)
+- **Video:** `out/09-hes-leaving.mp4` (80.7 s, 1080x1920, 30 fps, version 3)
 - **Thumbnail:** `out/09-hes-leaving.jpg`
 - **Replaces video 08** ("Loud means far"), which was finished but never posted. What had to get better: the story, and how El Silbón looks.
 - **Ending:** comment choice, COMMENT A OR B: A PRETEND TO SLEEP or B RUN. The end card says "THE WINNER IS PART 2". The last picture runs into the first one, so the video loops.
 - **Voices (ElevenLabs plugin):** narrator Brian `nPczCjzI2devNBz1zQrb`. Grandma is "Luisa - Narradora de Cuentos" `efcRUax7uSa9kpBwtDPe`, whispering.
 - **Music:** one new suspense track (`audio/f9-music.mp3`), made with the ElevenLabs plugin for the timing of this script, plus a low note made in `scripts/mix9.py`. It stops dead when the wet feet reach your bed, and stays away until his eyes open.
-- **The whistle:** he whistles four times, each time the same four notes in one breath of about a second: do, mi, sol, si, every second note of the legend's tune, in the key of the music. One recorded sound, bent in the same script. Each whistle stays at one volume, and nobody speaks over it:
-  1. 0:00, loud, the first sound of the video
-  2. 0:16, just as loud, while he stands under the street lamp
-  3. 0:27, quiet, in your hall
-  4. 0:56, barely there, at your ear
-- **Changed in version 2:** in version 1 he whistled in nearly every scene, and the whistle got quieter and louder around every spoken line. That was unpleasant to listen to. To make room for the four whistles, the picture starts 0.7 s earlier and nearly stands still twice (`lead` and `holds` in `src/leaving/timeline.json`).
+- **The whistle:** he whistles four times, each time the same four long notes in one breath of 3.2 seconds: do, mi flat, fa, and then a slow slide down to si. The tune is made up for this video, it is not the scale from the legend. One recorded whistle, bent in the same script. Under the two loud ones lies a second voice, an octave lower. Each whistle stays at one volume, nobody speaks over it, and the music and the crickets stop for it:
+  1. 0:05, loud, right after the words "ear-piercing whistle". Your hands fly to your ears.
+  2. 0:18, just as loud, while he stands under the street lamp. His head sinks to one side with the last note.
+  3. 0:31, quiet, in your hall. One wet footstep on every note.
+  4. 1:01, barely there, at your ear. It breaks off, and then his eyes open.
+- **Changed in version 3:** the whistle had to be slower and creepier. In version 2 it was four quick notes in about a second, and the first one came before the first word. To make room, the story waits three times while he whistles (`holds` in `src/leaving/timeline.json`), which makes the video 7 seconds longer.
+- **Changed in version 2:** in version 1 he whistled in nearly every scene, and the whistle got quieter and louder around every spoken line. That was unpleasant to listen to. Since then he whistles only four times.
 - **Rules bent:** he has a mouth, because he is the Whistler. There is no "Night" label, because this is one story with its own part 2.
 
 ## Script
 
-> *(whistle 1, loud)*
 > At 3:14 AM, you wake up to an ear-piercing whistle.
+> *(whistle 1, loud)*
 > So loud... your window shakes.
 >
 > You look outside. At the end of the street... there's a man.
@@ -59,18 +60,18 @@ The facts come from web searches and from the sources in the notes of video 08 (
 - Loud means far and quiet means near. That is the real legend, not a twist.
 - He killed his father and carries the bones in a sack.
 - He whistles do, re, mi, fa, sol, la, si.
-- Made up: the street, Grandma, and the third rule.
+- Made up: the street, Grandma, the third rule, and the tune he whistles here.
 
 ## Clues nobody says out loud
 
-- The lamps go out one after the other, toward your house, while you hear "it gets quieter" (0:24).
+- The lamps go out one after the other, toward your house, while you hear "it gets quieter" (0:28).
 - The quieter the whistle, the less echo it has. It sounds closer, not farther.
-- Wet bare feet walk through your hall before you hear "he's leaving" (0:25), and the third whistle comes from there. Your door opens behind those words (0:28).
-- While you text, the door stands open behind you, and soft wet steps come closer (0:34, 0:36, 0:38). It opens all the way while you ask what is in the sack (0:40).
-- Bones knock right after "his father" (0:43).
+- Wet bare feet walk through your hall before you hear "he's leaving" (0:30), and the third whistle comes from there. Your door opens behind those words (0:35).
+- While you text, the door stands open behind you, and soft wet steps come closer (0:40, 0:42, 0:44). It opens all the way while you ask what is in the sack (0:47).
+- Bones knock right after "his father" (0:49).
 - The crickets stop when the lamps go out, and never come back into your room.
-- After 0:57 he never whistles again. So "run... while you can still hear him" already comes too late.
-- On the end card he turns to the viewer (1:11).
+- After 1:05 he never whistles again. So "run... while you can still hear him" already comes too late.
+- On the end card he turns to the viewer (1:18).
 
 ## Interview answers
 
@@ -97,7 +98,7 @@ YouTube title: When He's Quiet, He's Next to You (El Silbón)
 
 ## Rebuild
 
-The render takes about 25 minutes in a cloud session when it is split into parts that run three at a time. The finished file (68 MB) was joined from single pictures with ffmpeg at crf 22.5 and at most 7 Mbit/s. At crf 25 the darkest parts got blocky.
+The render takes about 25 minutes in a cloud session when it is split into parts that run three at a time. The finished file (74 MB) was joined from single pictures with ffmpeg at crf 22.5 and at most 7 Mbit/s. At crf 25 the darkest parts got blocky.
 
 ```bash
 npm install

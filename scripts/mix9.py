@@ -16,17 +16,26 @@ from sound import ROOMS, ROOT, SR, TONE, clear, colour, db, edges, env, filt, fi
 
 T = json.loads((ROOT / 'src/leaving/timeline.json').read_text())
 CUES = {c['id']: c for c in T['voice']}
-END, LEAD, BREATH, WHISTLES, SHAKES, FLIP, CRACK, LAMPS, STEPS, OPENS, SENT, SEEN, TYPING, RUG, HUSH, DROPS, LIGHT, EYES, OFF, ASK = (T[k] for k in ('end', 'lead', 'breath', 'whistles', 'shakes', 'flip', 'crack', 'lamps', 'steps', 'opens', 'sent', 'seen', 'typing', 'rug', 'hush', 'drops', 'light', 'eyes', 'off', 'ask'))
+END, BREATH, TUNE, WHISTLES, SHAKES, FLIP, CRACK, LAMPS, STEPS, OPENS, SENT, SEEN, TYPING, RUG, HUSH, DROPS, LIGHT, EYES, OFF, ASK = (T[k] for k in ('end', 'breath', 'tune', 'whistles', 'shakes', 'flip', 'crack', 'lamps', 'steps', 'opens', 'sent', 'seen', 'typing', 'rug', 'hush', 'drops', 'light', 'eyes', 'off', 'ask'))
 CUT = ASK - 0.06  # everything stops here, and the end card comes up
 
 
 def film(t):
     """When a moment of the story is on screen: the same as in timeline.ts."""
-    x = t + LEAD
+    x = t
     for a, b, more in T['holds']:
-        u = min(max((t - a) / (b - a), 0), 1)
-        x += more * u * u * (3 - 2 * u)
+        u = np.clip((t - a) / (b - a), 0, 1)
+        x = x + more * u * u * (3 - 2 * u)
     return x
+
+
+GRID = np.arange(0, END + 1, 1e-4)
+FILM = film(GRID)
+
+
+def later(t, seconds):
+    """The moment of the story that is on screen so many `seconds` of film after `t`. While he whistles, that is hardly any later."""
+    return np.interp(film(t) + seconds, FILM, GRID)
 
 
 def timed(tool, *which):
@@ -35,7 +44,7 @@ def timed(tool, *which):
 
 
 say, fx, click, air, whoosh = timed(sound.say, 1), timed(sound.fx, 1), timed(sound.click, 0), timed(sound.air, 0), timed(sound.whoosh, 0)
-lay, level_of = timed(sound.lay, 2, 3, 4), timed(sound.level_of, 1, 2)
+lay, level_of = timed(sound.lay, 2, 3), timed(sound.level_of, 1, 2)
 N, voice, sfx = start(film(END))
 
 
@@ -65,11 +74,12 @@ for c in CUES.values():
 
 # ---------------------------------------------------------------- the whistle
 
-TUNE = (0, 1046.5), (0.15, 1244.5), (0.3, 1568.0), (0.45, 1975.5)  # do, mi, sol and a long si, in the key of the music: it never gets home
 tune = np.zeros((N, 2))
-take = filt(load('whistle')[int(0.9 * SR) : int(3.3 * SR)], 700)
+take = filt(load('whistle')[int(4.0 * SR) : int(7.1 * SR)], 600)
 take /= env(take, 0.05)  # the recording swells, his whistle does not
-phase = np.maximum.accumulate(np.unwrap(np.angle(hilbert(filt(take, 1000, 2000)))))
+smooth = np.hanning(int(0.25 * SR))
+turns = np.gradient(np.unwrap(np.angle(hilbert(filt(take, 900, 2000)))))
+phase = np.cumsum(np.convolve(np.pad(turns, len(smooth) // 2, 'edge'), smooth / smooth.sum(), 'valid')[: len(take)])  # without its small wobble, so that the wobble stays in: a person whistles
 
 
 def tone(f):
@@ -79,26 +89,42 @@ def tone(f):
     return np.interp(np.interp(turn, phase, np.arange(len(take))), np.arange(len(take)), take)
 
 
-def whistle(t0, level, far, pan):
-    """His tune in one breath, at one steady `level` from the first note to the last. `far` 1: the whole street is between you, 0: he is at your ear."""
+def melody(t, stops):
+    """His tune: long notes, slow slides in between. He holds the last one until it shakes, and then it sinks away."""
+    octave = np.full(len(t), np.log2(TUNE[0][1]))
+    for (_, last, _), (begins, note, slide) in zip(TUNE, TUNE[1:]):
+        u = np.clip((t - begins + slide) / slide, 0, 1)
+        octave += np.log2(note / last) * u * u * (3 - 2 * u)
+    held = t - np.max([np.where(t >= begins, begins, 0) for begins, *_ in TUNE], 0)
+    cents = 32 * np.clip((held - 0.15) / 0.5, 0, 1) * np.sin(2 * np.pi * 4.6 * t) - 120 * np.exp(-t / 0.07)
+    return 2 ** (octave + (cents - (0 if stops else 170) * np.clip((t - BREATH + 0.55) / 0.55, 0, 1) ** 2) / 1200)
+
+
+def whistle(t0, level, low, breath, pan, secs, wet, stops=False):
+    """The tune in one breath, at one steady `level` from the first note to the last. `low` is how loud a second voice an octave below is, and most of the echo is on that one: the tone itself stays clear.
+    With `stops` it breaks off in the middle of the last note."""
     t = np.arange(round(BREATH * SR)) / SR
-    begins, notes = np.array(TUNE).T
-    k = np.searchsorted(begins, t, side='right') - 1
-    glide = np.hanning(int(0.06 * SR))
-    octave = np.convolve(np.pad(np.log2(notes)[k], len(glide) // 2, 'edge'), glide / glide.sum(), 'valid')[: len(t)]
-    cents = 28 * np.sin(2 * np.pi * 5.1 * t) * np.clip(t - begins[k] - 0.2, 0, 0.5) - 90 * np.exp(-t / 0.05) - 50 * np.clip((t - BREATH + 0.2) / 0.2, 0, 1) ** 2
-    f = 2 ** (octave + cents / 1200)
-    breath = filt(np.random.default_rng(3).standard_normal(len(t)), 1100, 6000)
-    x = tone(f) + 0.35 * far * tone(f / 2) + 0.4 * (1 - far) * breath / breath.std()  # far: an octave below, like something with a much bigger chest
-    x = space(stereo(edges(x, 0.05, 0.15), pan), 0.5 + far, 0.2 * far, 300, 4200)
-    now = env(x.mean(1), 0.06)[np.clip(np.arange(len(x)), int(0.08 * SR), int((BREATH - 0.2) * SR))]  # the echo beats against the tone: even that out
-    put(tune, x / now[:, None] * db(level), film(t0))
+    f = melody(t, stops)
+    noise = filt(np.random.default_rng(3).standard_normal(len(t)), 900, 5000)
+    end = 0.02 if stops else 0.35
+    out = 0
+    for y, loud, echo in ((tone(f) + breath * noise / noise.std(), 1, wet), (tone(f / 2), low, 4 * wet)):
+        x = space(stereo(edges(y, 0.09, end)), secs, echo, 250, 2800)
+        steady = np.clip(np.arange(len(x)), int(0.12 * SR), int((BREATH - end - 0.05) * SR))
+        for _ in range(2):  # the echo beats against the tone: even that out, for each voice on its own
+            x = x / env(x.mean(1), 0.04)[steady, None]
+        out = out + x * loud / np.hypot(1, low)
+    mid = out.mean(1)
+    after = np.clip((np.arange(len(out)) / SR - BREATH) / 0.3, 0, 1)
+    out = stereo(mid, pan) + (out - mid[:, None]) * after[:, None]  # both ears hear the same while he whistles, or it wavers from ear to ear. Only the echo he leaves is all around you.
+    put(tune, out * db(level), film(t0))
 
 
 # Four times, always with nobody speaking: two loud ones with him far away, a quiet one in your hall, and one at your ear.
-LEVELS = -16, -16, -26, -33
-for (t, _), level, far, pan in zip(WHISTLES, LEVELS, (1, 1, 0.2, 0), (0, 0, 0.3, 0.25)):
-    whistle(t, level, far, pan)
+# The nearer he is, the quieter it gets, with less echo and more breath. The second voice, like something with a much bigger chest, is only strong far away.
+WAYS = (-16, 0.9, 0.05, 0.0, 2.5, 0.45), (-16, 0.9, 0.05, 0.0, 2.5, 0.45), (-26, 0.3, 0.25, 0.3, 0.9, 0.3), (-31, 0.0, 0.8, 0.45, 0.4, 0.12, True)
+for (t, _), how in zip(WHISTLES, WAYS):
+    whistle(t, *how)
 
 # ---------------------------------------------------------------- music
 
@@ -107,8 +133,11 @@ power = np.sqrt((song**2).mean())
 song = filt(song, 40) + 0.45 * filt(np.tanh(1.8 * song / power), 350, 4000) * power  # overtones, or a phone plays next to nothing of it
 music = np.zeros(N)
 for t0, t1, gain, fin, fout in (
-    (-LEAD, 18.9, -4, 0.003, 0.1),
-    (18.9, 28.4, -4, 0.1, 0.1),
+    (0, 5.0, -4, 0.003, 0.35),  # it holds its breath while he whistles
+    (5.15, 14.93, -4, 0.4, 0.35),
+    (15.2, 18.9, -4, 0.4, 0.1),
+    (18.9, 24.75, -4, 0.1, 0.5),
+    (25.3, 28.4, -4, 0.5, 0.1),
     (28.4, 40.6, -2, 0.1, 0.05),
     (40.6, 43.4, -2, 0.05, 0.1),
     (43.4, HUSH, -4, 0.1, 0.012),
@@ -131,7 +160,7 @@ def bed_of(x, points):
 # One low C under it all, out of partials that drift against each other. The upper ones are for phones.
 s = np.arange(12 * SR) / SR
 low = sum(np.sin(2 * np.pi * (round(65.4 * k * 12) / 12 + d) * s + k * d) * (0.6 + 0.4 * np.sin(2 * np.pi * s / 12 * (1 + k % 3) + k)) / k**0.8 for k in range(1, 12) for d in (-0.25, 1 / 3))
-drone = bed_of(low, [(0, -25), (2, -27), (SHAKES[2][0], -25), (7.72, -33), (10.5, -31), (13.6, -28), (15.2, -34), (17, -30), (18.9, -26), (19.5, -36), (22, -33), (23.5, -30), (25.4, -29), (26.7, -38), (29, -38), (35.4, -36), (38.4, -31), (40.6, -25), (43.4, -30), (44.7, -28), (46.2, -25), (46.3, -33), (HUSH - 0.05, -25), (HUSH, -80), (EYES - 0.1, -80), (EYES, -46), (56.0, -33), (58.2, -33), (60.5, -27), (OFF, -25), (OFF + 0.05, -40), (63.5, -33), (65.8, -28), (67.9, -24), (CUT - 0.02, -23), (CUT, -80), (ASK - 0.01, -80), (ASK, -26), (70.3, -30), (END, -25)])
+drone = bed_of(low, [(0, -25), (2, -27), (SHAKES[1][0], -25), (7.72, -33), (10.5, -31), (13.6, -28), (15.2, -34), (17, -30), (18.9, -26), (19.5, -36), (22, -33), (23.5, -30), (25.4, -29), (26.7, -38), (29, -38), (35.4, -36), (38.4, -31), (40.6, -25), (43.4, -30), (44.7, -28), (46.2, -25), (46.3, -33), (HUSH - 0.05, -25), (HUSH, -80), (EYES - 0.1, -80), (EYES, -46), (56.0, -33), (58.2, -33), (60.5, -27), (OFF, -25), (OFF + 0.05, -40), (63.5, -33), (65.8, -28), (67.9, -24), (CUT - 0.02, -23), (CUT, -80), (ASK - 0.01, -80), (ASK, -26), (70.3, -30), (END, -25)])
 
 # ---------------------------------------------------------------- effects
 
@@ -171,7 +200,7 @@ def window(t, level, long=0.6, pan=-0.4):
     rng = np.random.default_rng(int(film(t) * 10))
     u = 0.0
     while u < long:
-        clink(t + 0.03 + u, level - 8 - 14 * u / long, pan + 0.3 * rng.random(), 1.5 + 0.9 * rng.random())
+        clink(later(t, 0.03 + u), level - 8 - 14 * u / long, pan + 0.3 * rng.random(), 1.5 + 0.9 * rng.random())
         u += 0.045 + 0.05 * rng.random()
 
 
@@ -213,27 +242,24 @@ def drip(t, level, k, pan=0.0, glass=True):
         click(t, level - 9, 2.6, pan, 0)
 
 
-# So loud that everything in the room moves, as long as it lasts
-hit(-LEAD + 0.02, -12, 0.9)
-window(-LEAD + 0.04, -19, BREATH)
-for k in range(10):  # the glass next to your bed
-    clink(-LEAD + 0.06 + 0.1 * k, -25 - 0.6 * k, 0.4, 1.9 + 0.3 * (k % 3))
+hit(0.02, -12, 0.9)
 click(FLIP, -17, 2.2, 0.3)
 fx('blanket', 1.35, -27, -0.1, b=0.9, lo=200)
 fx('gasp', at('wake') + 0.05, -17, a=0.18, b=0.55, lo=200)
 whoosh(3.08, -17, True, 2)
-fx('blanket', 3.12, -20, a=0.4, b=0.95, lo=150)
-fx('step3', 3.22, -22, b=0.3, rate=1.3)  # your hands, over your ears
-hit(SHAKES[1][0], -11, 0.9)
-window(SHAKES[1][0] + 0.01, -17, 0.4)
-for k in range(11):  # the water jumps
-    clink(5.1 + 0.1 * k, -22 - 1.1 * k, 0.1, 1.5 + 0.35 * (k % 3))
+fx('blanket', 3.12, -20, a=0.4, b=0.95, lo=150)  # you sit up and listen
+# The first whistle: so loud that everything in the room moves, as long as it lasts
+fx('blanket', later(WHISTLES[0][0], 0.12), -22, a=0.4, b=0.95, lo=150)
+fx('step3', later(WHISTLES[0][0], 0.2), -22, b=0.3, rate=1.3)  # your hands, over your ears
+window(later(WHISTLES[0][0], 0.1), -23, BREATH - 0.4)
+for k in range(16):  # the water jumps
+    clink(later(WHISTLES[0][0], 1.7 + 0.1 * k), -26 - 0.5 * k, 0.1, 1.5 + 0.35 * (k % 3))
 whoosh(6.27, -15, False, 3)
 hit(CRACK, -18, 0.6)
 crack(CRACK, -12)
-hit(SHAKES[2][0] + 0.05, -11, 1.0)
-window(SHAKES[2][0] + 0.06, -13, 0.25)
-crack(SHAKES[2][0] + 0.02, -13)
+hit(SHAKES[1][0] + 0.05, -11, 1.0)
+window(SHAKES[1][0] + 0.06, -13, 0.25)
+crack(SHAKES[1][0] + 0.02, -13)
 
 # Outside
 fx('breathing', 8.1, -27, 0.1, a=1.6, b=2.5, lo=350, sync='start', fade=0.3)  # your breath on the glass
@@ -260,8 +286,8 @@ for k, t in enumerate(sorted(LAMPS)):
     fx('impact', t, -25 + 2 * k, b=0.5, drive=4, fade=0.3)
 # Wet feet in your hall, and something that is dragged behind them
 for k, t in enumerate(STEPS):
-    wet(t, -17 + k, k, 0.1 + 0.08 * k)
-fx('drag', 23.8, -25, 0.3, a=1.05, b=2.75, lo=150, room=0.3, sync='start', fade=0.3)
+    wet(t, -19 + k if k < 2 else -25 + k, k, 0.1 + 0.05 * k)
+fx('drag', 23.8, -25, 0.3, a=1.05, b=2.0, lo=150, room=0.3, sync='start', fade=0.3)
 fx('creak', OPENS, -17, 0.5, a=0.42, b=1.75, lo=180, room=0.25, sync='start', fade=0.2)
 bones(26.45, -24, 1, 0.4)
 fx('breathing', 27.0, -25, a=1.7, b=3.4, lo=250, sync='start', fade=0.4)  # he is leaving: you breathe out
@@ -305,9 +331,7 @@ fx('creak2', 48.42, -24, 0.6, a=0.82, b=1.0, lo=200)
 # Nothing. Then water, from above you.
 drip(DROPS[0], -11, 0, 0.1)
 drip(DROPS[1], -13, 1, 0.15)
-drip(52.3, -24, 1, 0.2, glass=False)
-drip(53.62, -25, 0, 0.0, glass=False)
-fx('rattle-breath', 53.42, -29, 0.35, a=0.22, b=0.72, lo=300, sync='start', fade=0.15)  # he takes a breath
+fx('rattle-breath', WHISTLES[3][0] - 0.5, -29, 0.45, a=0.28, b=0.75, lo=300, sync='start', fade=0.12)  # he takes a breath
 for k in range(3):  # his neck, when he tilts his head
     joint(EYES + 0.15 + 0.17 * k, -32 + k, 0.7, 0.35, room=0.0)
 
@@ -353,7 +377,6 @@ outdoors = around(filt(load('street'), 80), [(0, -80), (7.7, -80), (7.73, -32), 
 gusts = around(filt(load('wind'), 80), [(0, -46), (7.7, -44), (7.73, -36), (10.5, -33), (17.0, -33), (18.9, -40), (18.95, -48), (22.03, -46), (22.06, -33), (23.6, -34), (23.64, -46), (28.4, -46), (40.6, -48), (40.66, -32), (43.38, -32), (43.42, -48), (44.73, -48), (44.76, -33), (46.27, -33), (46.3, -46), (HUSH - 0.02, -42), (HUSH, -80), (56.0, -80), (58.0, -48), (65.8, -46), (CUT, -40), (CUT + 0.02, -80), (ASK, -46), (END, -46)])
 lamps = around(filt(load('hum'), 90, 2600), [(0, -80), (9.08, -80), (9.12, -41), (13.66, -40), (13.7, -33), (15.2, -33), (15.25, -42), (17.0, -42), (17.03, -80), (22.03, -80), *((t + d, v) for k, t in enumerate(sorted(LAMPS)) for d, v in ((-0.01, -30 - 2.5 * k), (0.01, -32.5 - 2.5 * k if k < 4 else -80))), (40.63, -80), (40.66, -35), (43.38, -34), (43.42, -80), (44.73, -80), (44.76, -36), (46.27, -36), (46.3, -80), (END, -80)])
 room = around(filt(load('room'), 60), [(0, -42), (7.7, -42), (7.73, -80), (18.93, -80), (18.96, -42), (22.02, -40), (22.06, -80), (23.6, -80), (23.64, -38), (40.6, -42), (40.66, -80), (43.38, -80), (43.42, -42), (44.73, -42), (44.76, -80), (46.27, -80), (46.3, -42), (HUSH - 0.02, -40), (HUSH + 0.02, -56), (56.0, -56), (58.2, -46), (CUT - 0.02, -44), (CUT, -56), (ASK, -44), (END, -42)])
-night = crickets + outdoors + gusts + lamps + room
 
 # ---------------------------------------------------------------- the world bends around the words
 
@@ -368,6 +391,7 @@ def during(spans, lead, rest):
 
 
 speech, steady = during(words, 0.08, 0.1), during(words + whistles, 0.3, 0.6)  # what never stops moves slowly, or it pumps
+hushed = during(whistles, 0.15, 1.5)
 
 
 def under(x, depth, talk):
@@ -377,30 +401,32 @@ def under(x, depth, talk):
 
 bed = stereo(under(music, -8, steady) + under(drone, -5, steady))
 bed[:, 1] = np.roll(bed[:, 1], int(0.011 * SR)) * 0.96  # a little width
+night = under(crickets, -40, hushed) + outdoors + gusts + lamps + room  # when he whistles, nothing else dares to sing
 world = bed + tune + under(sfx, -8, speech) + under(night, -4, steady)
 mix = filt(voice + world, 28)
-mix *= ramp([(-LEAD, 0), (-LEAD + 0.003, 1), (END - 0.004, 1), (END, 0)])[:, None]  # no fade: the video loops
+mix *= ramp([(0, 0), (0.003, 1), (END - 0.004, 1), (END, 0)])[:, None]  # no fade: the video loops
 
 # ---------------------------------------------------------------- master, then check
 
 if '--stems' in sys.argv:
     (ROOT / 'cache').mkdir(exist_ok=True)
     np.savez(ROOT / 'cache/hes-leaving.npz', voice=voice.astype(np.float32), bed=bed.astype(np.float32), tune=tune.astype(np.float32), sfx=sfx.astype(np.float32), night=night.astype(np.float32))
-for _, f in TUNE:  # the bent whistle is in tune
-    spectrum = np.abs(np.fft.rfft(tone(np.full(SR, f))))
-    assert abs(spectrum.argmax() - f) < 4, f'whistle at {spectrum.argmax()} Hz instead of {f:.0f}'
 finish(mix, Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1][0] != '-' else ROOT / 'cache/hes-leaving.wav', 'hes-leaving')
 bad = clear({k: {**c, 'at': film(c['at'])} for k, c in CUES.items()}, voice, world)
 
-# He whistles four times: each time at one volume, never while somebody speaks, and quieter when he is near.
+# He whistles four times: each time at one volume, in tune, never while somebody speaks, and quieter when he is near.
 heard = []
+high = np.stack([filt(tune.mean(1), 880, 1700)] * 2, 1)  # the tone alone, without the voice below it: that is what the ear follows
 for a, b in whistles:
-    steps = [sound.level_of(tune, u, u + 0.1) for u in np.arange(a + 0.05, b - 0.2, 0.1)]
+    steps, alone = ([sound.level_of(x, u, u + 0.1) for u in np.arange(a + 0.1, b - 0.5, 0.1)] for x in (tune, high))
     heard.append(np.mean(steps))
-    print(f'whistle {a:5.2f} to {b:5.2f} s: {heard[-1]:.1f} dB, moves by {max(steps) - min(steps):.1f} dB')
-    assert max(steps) - min(steps) < 1, 'the whistle changes its volume'
+    off = [900 + np.abs(np.fft.rfft(tune[round((a + u + 0.1) * SR) : round((a + u + 0.4) * SR)].mean(1) * np.hanning(round(0.3 * SR)), SR))[900:1800].argmax() - f for u, f, _ in TUNE]
+    print(f'whistle {a:5.2f} to {b:5.2f} s: {heard[-1]:.1f} dB, moves by {max(steps) - min(steps):.1f} dB, the tone alone by {max(alone) - min(alone):.1f} dB, notes off by', ' '.join(f'{x:.0f}' for x in off), 'Hz')
+    assert max(steps) - min(steps) < 1 and max(alone) - min(alone) < 2, 'the whistle changes its volume'
+    assert max(map(abs, off)) < 15, 'the whistle is out of tune'
     assert all(d < a or c > b for c, d in words), 'somebody speaks over the whistle'
-assert abs(heard[0] - heard[1]) < 1 and heard[1] - 9 > heard[2] > heard[3] + 6, 'loud, loud, quiet, barely there'
+assert abs(heard[0] - heard[1]) < 1 and heard[1] - 9 > heard[2] > heard[3] + 4, 'loud, loud, quiet, barely there'
+assert np.allclose([film(x) - whistles[2][0] for x in STEPS[2:]], [u for u, *_ in TUNE], atol=0.02), 'his steps in the hall are not on the notes'
 quiet = level_of(world, 48.85, 49.2), level_of(world, CUT + 0.01, ASK - 0.03)
 print(f'nothing left: {quiet[0]:.1f} and {quiet[1]:.1f} dB')
 assert max(quiet) < -45, 'no silence'
