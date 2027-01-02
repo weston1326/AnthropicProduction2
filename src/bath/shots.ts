@@ -390,7 +390,7 @@ export const SHOTS: Shot[] = [
   {
     // Your phone.
     t0: buzz,
-    cam: (t) => ({pos: v(0.15, 1.46, 0.5), look: v(0.0, 1.59, 1.24), fov: lerp(46, 42, ss(buzz, 22.2, t)), focus: v(0, 1.64, 1.14), blur: 15, shake: 0.5, roll: 0.014 * jolt(t, [buzz + 0.02, buzz + 0.16])}),
+    cam: (t) => ({pos: v(0.15, 1.46, 0.5), look: v(0.0, lerp(1.59, 1.5, ss(buzz + 0.12, buzz + 0.5, t)), 1.24), fov: lerp(46, 42, ss(buzz, 22.2, t)), focus: v(0, 1.64, 1.14), blur: 15, shake: 0.5, roll: 0.014 * jolt(t, [buzz + 0.02, buzz + 0.16])}),
     set: (t, s) => {
       const p = set(s);
       const on = eout(buzz, buzz + 0.1, t);
@@ -428,7 +428,7 @@ export const SHOTS: Shot[] = [
   {
     // Then who is in our bathroom?
     t0: 25.7,
-    cam: (t) => reading(lerp(-0.334, -0.312, ss(25.7, 27.35, t)), lerp(37, 33, ss(25.7, 27.35, t)), 0, {roll: -0.02}, -0.035),
+    cam: (t) => reading(lerp(-0.334, -0.32, ss(25.7, 27.35, t)), lerp(37, 33, ss(25.7, 27.35, t)), 0, {roll: -0.02}, -0.035),
     set: (t, s) => {
       pov(s, t, {at: -0.37});
       return {exposure: 1.2, vignette: 0.45};
@@ -517,7 +517,7 @@ export const SHOTS: Shot[] = [
   {
     // Two small pairs of shoes.
     t0: 44.1,
-    cam: (t) => ({pos: v(lerp(1.62, 1.46, ss(44.1, 46.3, t)), 0.36, lerp(-1.52, -1.62, ss(44.1, 46.3, t))), look: v(1.44, 0.17, -2.6), fov: 40, focus: STONE.clone().add(v(0, 0.03, 0.05)), blur: 15, shake: 0.4}),
+    cam: (t) => ({pos: v(lerp(1.62, 1.46, ss(44.1, 46.3, t)), 0.36, lerp(-1.52, -1.62, ss(44.1, 46.3, t))), look: v(1.44, lerp(0.21, 0.185, ss(44.1, 46.3, t)), -2.6), fov: 40, focus: STONE.clone().add(v(0, 0.03, 0.05)), blur: 15, shake: 0.4}),
     set: (t, s) => {
       river(s, t, {at: [lerp(1.95, 0.55, (t - 44.1) / 2.2), 0, -3.75], yaw: -Math.PI / 2, wide: 0.2, hem: -0.16, train: 0.1});
       s.spot({from: STONE.clone().add(v(-1.6, 1.9, -2.6)), to: STONE, color: MOONLIGHT, power: 46, angle: 0.3, soft: 0.8, radius: 2, near: 0.5});
@@ -651,7 +651,7 @@ export const SHOTS: Shot[] = [
   {
     // You write to Mom. Something lights up at the tub.
     t0: 68.35,
-    cam: (t) => ({pos: v(0.02, 1.6, 0.9), look: down(v(0.02, 1.6, 0.9), -0.33), fov: lerp(46, 44, ss(68.35, 70.85, t)), focus: lerp(0.185, 2.9, 0.12 * ss(70.1, 70.3, t)), blur: 30, shake: 0.14}),
+    cam: (t) => ({pos: v(0.02, 1.6, 0.9), look: down(v(0.02, 1.6, 0.9), -0.33), fov: lerp(46, 44, ss(68.35, 70.85, t)), focus: 0.185, blur: lerp(30, 9, ss(70.1, 70.4, t)), shake: 0.14}), // she gets sharper, and your message stays so
     set: (t, s) => {
       const p = set(s);
       const eye = v(0.02, 1.6, 0.9);
@@ -670,7 +670,7 @@ export const SHOTS: Shot[] = [
     t0: 70.85,
     enter: 'push',
     exit: 'push',
-    cam: (t) => reading(lerp(-0.315, -0.28, ss(70.85, 72.5, t)), lerp(37, 33, ss(70.85, 72.5, t)), 0, {roll: lerp(-0.05, -0.02, ss(70.85, 72.5, t))}, -0.028),
+    cam: (t) => reading(lerp(-0.325, -0.3, ss(70.85, 72.5, t)), lerp(37, 33, ss(70.85, 72.5, t)), 0, {roll: lerp(-0.05, -0.02, ss(70.85, 72.5, t))}, -0.028),
     set: (t, s) => {
       pov(s, t, {at: -0.37, d: 0.18});
       return {exposure: 1.2, vignette: 0.55};

@@ -3,14 +3,12 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {clamp, eout, hit, n1} from '../three/util';
 import {FPS} from '../timeline';
 import {BLUE, Captions, ClockBar, heavy, outline, RED, row, YELLOW} from '../ui/Overlay';
-import {ask, at, captions, countdown, home, LOOP, sent, slap, storyClock} from './timeline';
+import {ask, at, captions, CLOSE, countdown, home, LOOP, sent, slap, storyClock} from './timeline';
 
 /** While the lock screen fills the picture, its own clock is the clock. */
 const LOCKED = [22.2, 23.2];
-/** Close-ups of the chat. Their words run behind the clock, so it gets a solid plate. */
-const CLOSE = [[25.7, 27.35], [29.25, 31.95], [70.85, ask]];
-/** The first line has its own, bigger letters. */
-const LINES = captions.slice(1);
+/** The first line has its own, bigger letters. "It's Mom" goes with the lock screen, or it would lie on the first text. */
+const LINES = captions.slice(1).map((c) => (c.t0 < LOCKED[1] ? {...c, t1: Math.min(c.t1, LOCKED[1])} : c));
 
 /** On screen from the very first picture. */
 const First: React.FC<{t: number}> = ({t}) => {
@@ -123,6 +121,7 @@ export const Overlay: React.FC = () => {
       {t < at('wake') || t > ask ? null : <Captions t={t} list={LINES} />}
       <Title t={t} />
       <EndCard t={t} />
+      {/* a solid plate, or the words behind the clock would shine through it */}
       {CLOSE.some(([a, b]) => t >= a && t < b) ? (
         <div style={row(140)}>
           <span style={{display: 'inline-block', width: 372, height: 98, borderRadius: 22, backgroundColor: '#080a0e'}} />

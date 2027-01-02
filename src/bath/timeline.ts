@@ -10,6 +10,8 @@ export const LOOP = END - 0.45;
 export const {knocks, hush, lift, rise, dies, buzz, sent, typing, slap, tap, quiet, lock, opens} = data;
 export const ask = data.end_card;
 export const {at, until, captions} = script(data.voice);
+/** Close-ups of the chat. Its top line runs behind the big clock there. */
+export const CLOSE = [[25.7, 27.35], [29.25, 31.95], [70.85, ask]];
 
 const sample = (list: number[], from: number, perSecond: number) => (t: number) => {
   const k = (t - from) * perSecond;

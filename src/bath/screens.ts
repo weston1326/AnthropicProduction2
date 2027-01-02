@@ -1,7 +1,7 @@
 import {F, H, W} from '../three/phone';
 import type {Stage} from '../three/stage';
 import {eout, ss} from '../three/util';
-import {at, buzz, sent, storyClock, typing} from './timeline';
+import {at, buzz, CLOSE, sent, storyClock, typing} from './timeline';
 
 /** What you type, and when: [first key, last key, send, text]. */
 export const DRAFTS: [number, number, number, string][] = [
@@ -156,7 +156,7 @@ export const chat = (s: Stage, t: number, face: HTMLCanvasElement) => {
     g.fillText('Mom', 204, 200);
     g.fillStyle = hers ? '#7fd6cd' : '#8d9bb0';
     g.font = F(40, 600);
-    g.fillText(hers ? 'typing…' : 'online', 206, 258);
+    if (!CLOSE.some(([a, b]) => t >= a && t < b)) g.fillText(hers ? 'typing…' : 'online', 206, 258);
     // the line you type in, and the keys
     const d = DRAFTS.find(([a, , c]) => t >= a && t < c);
     const draft = d ? d[3].slice(0, Math.ceil(d[3].length * ss(d[0], d[1], t))) : '';
