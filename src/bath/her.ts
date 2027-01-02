@@ -330,8 +330,9 @@ class Gown {
       n.setXYZ(b, m.x, m.y, m.z);
     }
     this.sleeves.forEach((s, i) => {
-      const from = mix(S[i], E[i], 0.03).add(v((i ? 1 : -1) * 0.006, -0.03, 0));
-      s.set(bend(from, E[i], H[i], 48), (u) => (0.045 - 0.014 * ss(0.05, 0.5, u) + 0.005 * ss(0.86, 1, u)) * (1 + 0.1 * n1(u * 17, 31 + i) + 0.08 * n1(u * 39, 33 + i)));
+      const from = S[i].clone().add(v((i ? 1 : -1) * 0.006, 0.004, 0));
+      const round = (u: number) => Math.sqrt(1 - (1 - Math.min(1, u / 0.065)) ** 2); // closed over her shoulder, or it is a doll's arm when she bends
+      s.set(bend(from, E[i], H[i], 48), (u) => round(u) * (0.045 - 0.014 * ss(0.05, 0.5, u) + 0.005 * ss(0.86, 1, u)) * (1 + 0.1 * n1(u * 17, 31 + i) + 0.08 * n1(u * 39, 33 + i)));
     });
   }
 }
